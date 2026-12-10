@@ -22,8 +22,13 @@ Cada navegador/computador tem a sua própria base. Para passar dados de um para 
 
 Sem isso, cada navegador novo abre em "Primeiro acesso". Para que o site já venha com o master (e, se quiser, os demais usuários):
 
-1. Copie `scripts/usuarios.exemplo.json` para `scripts/usuarios.local.json` e preencha nome, login, senha, perfil (`master` ou `operador`) e, para operadores, `modulos` (`nfd`, `cli`, `ag`, `rh`, `emb1`, `emb2`, `emb3`).
-2. Rode `node scripts/build-site.js`, depois faça commit e push de `public/index.html`.
+1. Rode o assistente e responda às perguntas (a senha não aparece na tela):
+   ```powershell
+   node scripts/criar-usuarios.js
+   ```
+   Ele grava `scripts/usuarios.local.json` e já gera o `public/index.html`.
+   Alternativa manual: copie `scripts/usuarios.exemplo.json` para `scripts/usuarios.local.json`, preencha nome, login, senha, perfil (`master` ou `operador`) e, para operadores, `modulos` (`nfd`, `cli`, `ag`, `rh`, `emb1`, `emb2`, `emb3`), e rode `node scripts/build-site.js`.
+2. Faça commit e push de `public/index.html`.
 
 - `usuarios.local.json` está no `.gitignore`: as senhas nunca vão para o GitHub. No site vai só o hash.
 - Em cada navegador, o portal acrescenta os usuários do arquivo que ainda não existem ali (pelo login). Usuários já existentes não são alterados.
