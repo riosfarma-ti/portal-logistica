@@ -1,0 +1,15 @@
+[
+  {
+    "nome": "Nome do Responsável",
+    "login": "responsavel",
+    "senha": "TROQUE-por-uma-senha-forte",
+    "perfil": "master"
+  },
+  {
+    "nome": "Operador de Exemplo",
+    "login": "operador.exemplo",
+    "senha": "TROQUE-por-uma-senha-forte",
+    "perfil": "operador",
+    "modulos": ["nfd", "cli", "ag", "emb1"]
+  }
+]

@@ -18,6 +18,18 @@ O site publicado **não contém dados**. As bases reais embutidas no protótipo 
 
 Cada navegador/computador tem a sua própria base. Para passar dados de um para outro, use o backup.
 
+## Usuários pré-cadastrados
+
+Sem isso, cada navegador novo abre em "Primeiro acesso". Para que o site já venha com o master (e, se quiser, os demais usuários):
+
+1. Copie `scripts/usuarios.exemplo.json` para `scripts/usuarios.local.json` e preencha nome, login, senha, perfil (`master` ou `operador`) e, para operadores, `modulos` (`nfd`, `cli`, `ag`, `rh`, `emb1`, `emb2`, `emb3`).
+2. Rode `node scripts/build-site.js`, depois faça commit e push de `public/index.html`.
+
+- `usuarios.local.json` está no `.gitignore`: as senhas nunca vão para o GitHub. No site vai só o hash.
+- Em cada navegador, o portal acrescenta os usuários do arquivo que ainda não existem ali (pelo login). Usuários já existentes não são alterados.
+- Usuários criados depois em "Usuários e permissões" existem só no navegador onde foram criados. Para valerem em todos, coloque-os no arquivo e gere o site de novo.
+- O hash fica público no HTML: use senhas fortes (12+ caracteres, misturando letras, números e símbolos).
+
 ## Atualizar o site a partir do protótipo
 
 Depois de editar o HTML original em `E:\Projeto de IA`:
