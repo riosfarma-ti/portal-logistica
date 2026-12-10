@@ -2,6 +2,9 @@
 // Remove as bases embutidas com dados reais (NFD, Clientes, Agendamento, Pessoas):
 // o site publicado começa vazio e cada usuário restaura os dados em "Backup e dados".
 //
+// Modo nuvem (padrão quando scripts/nuvem.json existe): login e dados no Supabase.
+// Modo local (MODO=local ou sem nuvem.json): dados só no navegador, como o protótipo.
+//
 // Uso: node scripts/build-site.js ["caminho/do/RIOSFARMA-Portal-da-Logistica.html"]
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +33,43 @@ const NOTE_NEW = 'Os usuários e os registros ficam salvos neste navegador, nest
 if (html.includes(NOTE_OLD)) html = html.replace(NOTE_OLD, NOTE_NEW);
 else console.warn('aviso: texto da nota de login não encontrado');
 
-// ---------- Usuários pré-cadastrados ----------
+const NUVEM_FILE = path.join(__dirname, 'nuvem.json');
+const NUVEM = process.env.MODO !== 'local' && fs.existsSync(NUVEM_FILE);
+
+if (NUVEM) {
+  const cfg = JSON.parse(fs.readFileSync(NUVEM_FILE, 'utf8'));
+  for (const k of ['url', 'chave', 'dominio']) if (!cfg[k]) throw new Error('nuvem.json: falta "' + k + '"');
+  if (/^sb_secret_|service_role/.test(cfg.chave)) throw new Error('nuvem.json: use a chave PUBLICÁVEL (sb_publishable_...), nunca a secreta');
+  const ler = n => fs.readFileSync(path.join(__dirname, 'nuvem', n), 'utf8');
+  const troca = (de, para, nome) => { if (!html.includes(de)) { console.error('ERRO: não encontrei ' + nome); process.exit(1); } html = html.split(de).join(para); };
+
+  // 1) script de usuários locais → versão nuvem
+  const at = html.indexOf("const UKEY='riosfarma.users.v1'");
+  const ini = html.lastIndexOf('<script>', at), fim = html.indexOf('</script>', at);
+  if (at < 0 || ini < 0 || fim < 0) { console.error('ERRO: script de usuários não encontrado no HTML'); process.exit(1); }
+  html = html.slice(0, ini + 8) + ler('acesso.js') + html.slice(fim);
+
+  // 2) textos de "dados no navegador" → nuvem
+  troca(NOTE_NEW, 'Os registros ficam salvos na nuvem da Riosfarma e aparecem para todos os usuários com acesso ao módulo.', 'nota de login');
+  troca('<span class="local-tag">● Sem dependência de internet</span>', '<span class="local-tag">● Conectando…</span>', 'selo do cabeçalho');
+  troca('● Sem dependência de internet · Seus dados ficam neste navegador', '● Dados salvos na nuvem · mesmos dados em qualquer computador', 'rodapé da tela inicial');
+  troca('<i></i> Operação local<small>Seus dados, neste navegador.</small>', '<i></i> Dados na nuvem<small>Os mesmos dados em qualquer computador.</small>', 'rodapé da barra lateral');
+  troca('<input id="mu-pass" type="password" minlength="6"', '<input id="mu-pass" type="password" minlength="8"', 'campo de senha');
+  troca('<small>Mínimo de 6 caracteres. Depois o master pode redefinir.</small>', '<small>Mínimo de 8 caracteres. Depois o master pode redefinir.</small>', 'ajuda da senha');
+
+  // 3) corpo do portal dentro de <template>; o carregador monta tudo depois do login
+  const b0 = html.indexOf('<body>'), b1 = html.lastIndexOf('</body>');
+  if (b0 < 0 || b1 < 0) { console.error('ERRO: <body> não encontrado'); process.exit(1); }
+  const corpo = html.slice(b0 + 6, b1);
+  if (/<\/?template/i.test(corpo)) { console.error('ERRO: o portal já usa <template>'); process.exit(1); }
+  const cfgJs = 'window.__RF_NUVEM_CFG=' + JSON.stringify({ url: cfg.url, chave: cfg.chave, dominio: cfg.dominio }) + ';';
+  html = html.slice(0, b0 + 6) + '<template id="rf-app">' + corpo + '</template><script>' + cfgJs + '\n' + ler('carregador.js') + '</script>' + html.slice(b1);
+  console.log('modo nuvem: ' + cfg.url);
+  if (fs.existsSync(path.resolve(process.env.USUARIOS_FILE || path.join(__dirname, 'usuarios.local.json'))))
+    console.warn('aviso: usuarios.local.json é ignorado no modo nuvem (usuários ficam no Supabase).');
+}
+
+// ---------- Usuários pré-cadastrados (só no modo local) ----------
 // Lidos de scripts/usuarios.local.json (fora do git) ou do arquivo em USUARIOS_FILE.
 // No site, cada navegador recebe os usuários que ainda não existem nele (por login);
 // quem já existe no navegador não é alterado (a senha trocada localmente continua valendo).
@@ -40,7 +79,9 @@ const crypto = require('crypto');
 const sha256 = s => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 const hashPw = (pw, s) => { let h = s + '|' + pw; for (let i = 0; i < 500; i++) h = sha256(h + '|' + s); return h; }; // igual ao portal
 
-if (fs.existsSync(USERS_FILE)) {
+if (NUVEM) {
+  // nada: usuários ficam no Supabase
+} else if (fs.existsSync(USERS_FILE)) {
   const lista = JSON.parse(fs.readFileSync(USERS_FILE, 'utf8'));
   if (!Array.isArray(lista) || !lista.length) throw new Error(`${USERS_FILE}: esperado uma lista de usuários`);
   const now = new Date().toISOString(), logins = new Set();
