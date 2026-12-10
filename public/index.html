@@ -1952,7 +1952,7 @@ load();fillVm();resetP();renderAll();window.RF=window.RF||{};window.RF.rh={paint
 if(document.body.dataset.mod==='rh')navigate('rh-dash');
 })();
 
-</script><script>
+</script><script>/* usuários pré-cadastrados (gerado por scripts/build-site.js) */(()=>{try{const K='riosfarma.users.v1',P=[{"id":"usr-pre-ismael","nome":"ismael","login":"ismael","salt":"6de5b65e3dba282fe78b0777fbefb18f","hash":"9bfa4cf6c02d5db67de3429ae71474c2d4b3afebc391ddcf67bc2e8dac9e0bd8","perfil":"master","modulos":["nfd","cli","ag","rh","emb1","emb2","emb3"],"ativo":true,"createdAt":"2026-12-10T18:08:36.620Z","updatedAt":"2026-12-10T18:08:36.620Z"}];let d=null;try{d=JSON.parse(localStorage.getItem(K)||'null');}catch(e){}if(!d||d.app!=='RIOSFARMA-USUARIOS'||!Array.isArray(d.users))d={app:'RIOSFARMA-USUARIOS',version:1,users:[]};const have=new Set(d.users.map(u=>u.login));const add=P.filter(u=>!have.has(u.login));if(add.length){d.users=d.users.concat(add);localStorage.setItem(K,JSON.stringify(d));}}catch(e){console.error('Usuários pré-cadastrados:',e);}})();</script><script>
 (()=>{'use strict';
 const UKEY='riosfarma.users.v1',SKEY='riosfarma.session.v1',APP='RIOSFARMA-USUARIOS';
 const MODN={nfd:'Devolução a fornecedores',cli:'Devolução de clientes',ag:'Agendamento de Recebimento',rh:'Gestão de Pessoas',emb1:'Embalagens · Isopor',emb2:'Embalagens · Caixa',emb3:'Embalagens · Fita/Etiqueta'},ALL=Object.keys(MODN);
