@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "site",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["docs/_gerador/serve.js", "4175", "public", "index.html"],
+      "port": 4175
+    },
+    {
       "name": "portal",
       "runtimeExecutable": "node",
       "runtimeArgs": ["docs/_gerador/serve.js", "4174", "E:/Projeto de IA", "RIOSFARMA-Portal-da-Logistica.html"],
