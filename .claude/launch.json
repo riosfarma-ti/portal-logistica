@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "portal",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["docs/_gerador/serve.js", "4174", "E:/Projeto de IA", "RIOSFARMA-Portal-da-Logistica.html"],
+      "port": 4174
+    },
+    {
+      "name": "docs",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["docs/_gerador/serve.js", "4173"],
+      "port": 4173
+    }
+  ]
+}

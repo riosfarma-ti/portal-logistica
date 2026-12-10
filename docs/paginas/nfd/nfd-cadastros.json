@@ -1,0 +1,307 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "nfd-cadastros",
+  "modulo": "nfd",
+  "moduloNome": "Devolução a fornecedores (NFD)",
+  "rota": "/nfd/cadastros",
+  "acesso": "Usuário com módulo NFD ou master",
+  "navegacao": "⚙ Motivos e Status",
+  "prd": {
+    "titulo": "Motivos e status (NFD)",
+    "eyebrow": "CADASTROS",
+    "descricao": "Defina os motivos de devolução e os status da NFD usados nos formulários, filtros e gráficos.",
+    "objetivo": "Manter as listas de motivos e status do módulo, incluindo quais status concluem a NFD.",
+    "problema": "Listas fixas no código não acompanham a operação (novos motivos, novos destinos como descarte ou doação).",
+    "usuarios": [
+      "Analista sênior",
+      "Master"
+    ],
+    "requisitos": [
+      "Painel \"Motivos de devolução\": lista editável inline (renomear), excluir, reordenar; campo \"Novo motivo\" + \"+ Adicionar\".",
+      "Painel \"Status da NFD\": lista editável com checkbox \"Conclui a NFD\", reordenar (o 1º é o inicial), excluir; campo \"Novo status\" + checkbox + \"+ Adicionar\".",
+      "Cada item mostra quantas ocorrências o usam."
+    ],
+    "regras": [
+      "Renomear atualiza as ocorrências existentes (FK, sem reescrita de texto).",
+      "Só é possível excluir motivos/status sem ocorrências.",
+      "Nomes únicos (case-insensitive).",
+      "Deve existir ao menos um status não final.",
+      "Status final deixa de contar como \"em andamento\" nos indicadores."
+    ],
+    "metricas": [
+      "Nenhum motivo \"Outros\" genérico com mais de 10% das ocorrências."
+    ]
+  },
+  "dados": {
+    "models": [
+      "NfdReason",
+      "NfdStatus"
+    ],
+    "prisma": "model NfdReason {\n  id          String          @id @default(cuid())\n  nome        String          @unique @db.VarChar(60)\n  ordem       Int             @default(0)\n  occurrences NfdOccurrence[]\n}\n\nmodel NfdStatus {\n  id          String          @id @default(cuid())\n  nome        String          @unique @db.VarChar(60)\n  final       Boolean         @default(false) // \"Conclui a NFD\"\n  ordem       Int             @default(0)     // ordem 0 = status inicial\n  occurrences NfdOccurrence[]\n}",
+    "operacoes": [
+      "prisma.nfdReason.findMany({ include: { _count: { select: { occurrences: true } } }, orderBy: { ordem: \"asc\" } })",
+      "create / update (nome, ordem, final) / delete quando _count = 0"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/nfd/cadastros\"] --> B[\"Motivos\"]\n  A --> C[\"Status\"]\n  B --> D[\"Adicionar\"] --> E{\"Nome único?\"}\n  E -->|\"Não\"| F[\"Erro\"]\n  E -->|\"Sim\"| G[\"Criar\"]\n  B --> H[\"Renomear inline\"] --> I[\"Salvar ao sair do campo\"]\n  B --> J[\"Excluir\"] --> K{\"Tem ocorrências?\"}\n  K -->|\"Sim\"| L[\"Bloqueado: mostra quantidade\"]\n  K -->|\"Não\"| M[\"Confirmar e excluir\"]\n  C --> N[\"Marcar Conclui a NFD\"] --> O{\"Restaria algum status não final?\"}\n  O -->|\"Não\"| P[\"Bloquear\"]\n  O -->|\"Sim\"| Q[\"Salvar\"]\n  C --> R[\"Arrastar para reordenar: 1º = inicial\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.feedback.success-bg",
+        "valor": "#e4f4ef"
+      },
+      {
+        "token": "color.feedback.success-fg",
+        "valor": "#096653"
+      },
+      {
+        "token": "color.neutral.surface-2",
+        "valor": "#fdf9f5"
+      },
+      {
+        "token": "radius.lg",
+        "valor": "10px"
+      }
+    ]
+  },
+  "layout": [
+    "Dois Panels lado a lado (1 coluna abaixo de 1100px).",
+    "Cada linha: alça de arrastar · input inline · contador · checkbox (status) · excluir.",
+    "Formulário de inclusão no rodapé do painel."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell com o menu do módulo NFD"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts de sucesso e erro"
+    },
+    {
+      "nome": "Card",
+      "uso": "Painéis"
+    },
+    {
+      "nome": "Input",
+      "uso": "Edição inline e novo item"
+    },
+    {
+      "nome": "Checkbox",
+      "uso": "Conclui a NFD"
+    },
+    {
+      "nome": "Badge",
+      "uso": "Contador de uso e marca \"inicial\"/\"final\""
+    },
+    {
+      "nome": "Button",
+      "uso": "+ Adicionar, excluir"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Confirmar exclusão"
+    },
+    {
+      "nome": "dnd-kit (sortable)",
+      "uso": "Reordenar"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Dashboard"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Nova Ocorrência"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Acompanhamento de NFD"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Gráficos e Indicadores"
+    },
+    {
+      "lucide": "Settings2",
+      "svg": "settings-2",
+      "uso": "Menu · Motivos e Status"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "GripVertical",
+      "svg": "grip-vertical",
+      "uso": "Arrastar"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Adicionar"
+    },
+    {
+      "lucide": "Trash2",
+      "svg": "trash-2",
+      "uso": "Excluir"
+    },
+    {
+      "lucide": "Flag",
+      "svg": "flag",
+      "uso": "Status inicial"
+    },
+    {
+      "lucide": "CircleCheck",
+      "svg": "circle-check",
+      "uso": "Status final"
+    }
+  ],
+  "copy": {
+    "titulo": "Motivos e status",
+    "subtitulo": "Defina os motivos de devolução e os status da NFD usados nos formulários, filtros e gráficos.",
+    "ctas": [
+      "+ Adicionar"
+    ],
+    "campos": [
+      [
+        "Motivos (dica)",
+        "Edite o nome direto na lista. Renomear atualiza as ocorrências existentes; só é possível excluir motivos sem ocorrências."
+      ],
+      [
+        "Status (dica)",
+        "O primeiro status é o inicial de novas ocorrências. Marque “Conclui a NFD” nos status finais: eles deixam de contar como “em andamento” nos indicadores."
+      ],
+      [
+        "Novo motivo",
+        "placeholder \"Ex.: Produto avariado\""
+      ],
+      [
+        "Novo status",
+        "placeholder \"Ex.: NFD emitida\""
+      ]
+    ],
+    "sucesso": [
+      "Motivo \"{nome}\" adicionado.",
+      "Status renomeado. {n} ocorrências atualizadas."
+    ],
+    "erros": [
+      "Já existe um item com esse nome.",
+      "Não é possível excluir: {n} ocorrências usam este item.",
+      "Mantenha pelo menos um status que não conclua a NFD."
+    ]
+  },
+  "microInteracoes": [
+    "Renomear salva no blur ou Enter; Esc desfaz.",
+    "Ao arrastar, a linha ganha sombra e um marcador mostra a posição.",
+    "Botão excluir desabilitado com tooltip quando há uso."
+  ],
+  "qa": {
+    "especificos": [
+      "Renomear reflete imediatamente na lista de ocorrências.",
+      "Excluir bloqueado com uso > 0 também na API.",
+      "Reordenar altera o status padrão de nova ocorrência."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Exclusão só sem uso; sempre um status não final."
+      },
+      {
+        "heuristica": "Visibilidade do status",
+        "aplicacao": "Contador de uso por item."
+      },
+      {
+        "heuristica": "Controle e liberdade",
+        "aplicacao": "Esc desfaz a edição inline."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

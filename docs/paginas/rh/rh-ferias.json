@@ -1,0 +1,329 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "rh-ferias",
+  "modulo": "rh",
+  "moduloNome": "Gestão de pessoas",
+  "rota": "/pessoas/ferias",
+  "acesso": "Usuário com módulo RH ou master",
+  "navegacao": "☀ Controle de férias",
+  "prd": {
+    "titulo": "Controle de férias",
+    "eyebrow": "CONTROLE DE FÉRIAS",
+    "descricao": "Cada período aquisitivo dá 30 dias. A data limite é o fim do período concessivo: 12 meses depois que o período aquisitivo termina.",
+    "objetivo": "Controlar períodos aquisitivos, saldos e datas limite e lançar férias gozadas e abonadas.",
+    "problema": "Férias vencidas geram pagamento em dobro.",
+    "usuarios": [
+      "RH",
+      "Encarregada"
+    ],
+    "requisitos": [
+      "Métricas: Férias pendentes, Vencidas, Limite em até 60 dias, Regularizados, De férias hoje, Programadas para este mês.",
+      "Painel \"Lançar férias\": Colaborador, Período aquisitivo* (select dos períodos com saldo), Início*, Dias usufruídos* (1–30), Dias vendidos (0–10), Retorno (calculado), Observação.",
+      "Filtros: Pesquisar (nome ou função), Status (Férias pendentes/Regularizado), Alerta (Vencidas/Limite em até 60 dias), Limpar.",
+      "Tabela: Colaborador, Status atual, Início aquisitivo, Fim aquisitivo, Data limite, Dias usufruídos, Saldo restante, Mês programado, Histórico, Ações (Lançar, Editar lançamento)."
+    ],
+    "regras": [
+      "Férias: cada período aquisitivo (12 meses) dá 30 dias; data limite = fim do período concessivo (12 meses após o fim do aquisitivo); abono de até 10 dias; alerta quando faltam ≤ 60 dias; vencidas quando a data limite passou.",
+      "Dias usufruídos + vendidos ≤ saldo do período.",
+      "Retorno = início + dias usufruídos.",
+      "Lançamento não pode sobrepor outro período de férias do mesmo colaborador."
+    ],
+    "metricas": [
+      "Vencidas = 0."
+    ]
+  },
+  "dados": {
+    "models": [
+      "Vacation",
+      "Employee"
+    ],
+    "prisma": "model Employee {\n  id                 String              @id @default(cuid())\n  nome               String              @db.VarChar(120)\n  roleId             String\n  role               Role                @relation(fields: [roleId], references: [id])\n  salario            Decimal?            @db.Decimal(12, 2) // individual; vazio = da função\n  admissao           DateTime            @db.Date\n  nascimento         DateTime            @db.Date\n  mesFerias          Int?                // 1..12\n  prorrogacaoDias    Int?                // 1..60 (experiência total até 90 dias)\n  aquisitivoInicio   DateTime?           @db.Date\n  sectorId           String?\n  sector             Sector?             @relation(\"EmployeeSector\", fields: [sectorId], references: [id])\n  ocupacao           String?             @db.VarChar(80)\n  superiorId         String?\n  superior           Employee?           @relation(\"Superior\", fields: [superiorId], references: [id])\n  subordinados       Employee[]          @relation(\"Superior\")\n  lotObs             String?             @db.VarChar(120)\n  ativo              Boolean             @default(true)\n  desligamento       DateTime?           @db.Date\n  importado          Boolean             @default(false)\n  createdAt          DateTime            @default(now())\n  updatedAt          DateTime            @updatedAt\n  avaliacoes         LevelEvaluation[]\n  ferias             Vacation[]\n  jornada            WorkdayOccurrence[]\n  liderDe            Sector[]            @relation(\"SectorLeader\")\n  setoresSubordinados Sector[]           @relation(\"SectorReportsTo\")\n\n  @@index([ativo])\n}\n\nmodel Vacation {\n  id              String   @id @default(cuid())\n  employeeId      String\n  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)\n  periodoInicio   DateTime @db.Date // início do período aquisitivo\n  inicio          DateTime @db.Date\n  dias            Int      // 1..30\n  abono           Int      @default(0) // 0..10 dias vendidos\n  obs             String?  @db.VarChar(160)\n  createdAt       DateTime @default(now())\n  updatedAt       DateTime @updatedAt\n\n  @@index([employeeId, periodoInicio])\n}",
+    "operacoes": [
+      "vacation.create/update/delete",
+      "cálculo de períodos por colaborador (aquisitivoInicio, admissão)"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/pessoas/ferias\"] --> B[\"Métricas e filtros\"]\n  B --> C[\"Tabela por colaborador\"]\n  C --> D[\"Lançar férias\"] --> E[\"Escolher período com saldo\"]\n  E --> F[\"Início, dias, abono\"]\n  F --> G{\"Dias + abono maior que saldo ou sobreposição?\"}\n  G -->|\"Sim\"| H[\"Erro\"]\n  G -->|\"Não\"| I[\"Salvar\"] --> J[\"Recalcular status e saldo\"]\n  B -->|\"Vencidas\"| K[\"Filtro Alerta = Vencidas\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.brand.tint-300",
+        "valor": "#f6d2b0"
+      },
+      {
+        "token": "color.feedback.danger-bg",
+        "valor": "#fde8e8"
+      },
+      {
+        "token": "color.feedback.warning-bg",
+        "valor": "#fff0df"
+      },
+      {
+        "token": "color.feedback.success-bg",
+        "valor": "#e4f4ef"
+      },
+      {
+        "token": "typography.metric",
+        "valor": "size: 32px, lineHeight: 1.2, weight: 700, color: brand.primary"
+      }
+    ]
+  },
+  "layout": [
+    "MetricGrid 4 colunas (#rh-x-sum) ou 3×2.",
+    "Painel de lançamento com borda 2px #f6d2b0, aparece ao clicar Lançar.",
+    "FilterBar (2fr 1fr 1fr auto) e DataTable."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Gestão de Pessoas"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Card",
+      "uso": "Métricas e painel"
+    },
+    {
+      "nome": "Combobox",
+      "uso": "Colaborador"
+    },
+    {
+      "nome": "Select",
+      "uso": "Período aquisitivo, Status, Alerta"
+    },
+    {
+      "nome": "Input type=number",
+      "uso": "Dias e abono"
+    },
+    {
+      "nome": "DataTable",
+      "uso": "Férias"
+    },
+    {
+      "nome": "Collapsible",
+      "uso": "Histórico de lançamentos"
+    },
+    {
+      "nome": "Badge",
+      "uso": "Status e alerta"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Painel"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Colaboradores"
+    },
+    {
+      "lucide": "BriefcaseBusiness",
+      "svg": "briefcase-business",
+      "uso": "Menu · Funções"
+    },
+    {
+      "lucide": "Network",
+      "svg": "network",
+      "uso": "Menu · Organograma"
+    },
+    {
+      "lucide": "TableProperties",
+      "svg": "table-properties",
+      "uso": "Menu · Quadro de lotação"
+    },
+    {
+      "lucide": "Flag",
+      "svg": "flag",
+      "uso": "Menu · Lotações"
+    },
+    {
+      "lucide": "Cake",
+      "svg": "cake",
+      "uso": "Menu · Aniversariantes"
+    },
+    {
+      "lucide": "TreePalm",
+      "svg": "tree-palm",
+      "uso": "Menu · Controle de férias"
+    },
+    {
+      "lucide": "Clock",
+      "svg": "clock",
+      "uso": "Menu · Controle de jornada"
+    },
+    {
+      "lucide": "Percent",
+      "svg": "percent",
+      "uso": "Menu · Reajuste anual"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "TreePalm",
+      "svg": "tree-palm",
+      "uso": "Férias"
+    },
+    {
+      "lucide": "CalendarX",
+      "svg": "calendar-x",
+      "uso": "Vencidas"
+    },
+    {
+      "lucide": "CalendarClock",
+      "svg": "calendar-clock",
+      "uso": "Limite próximo"
+    },
+    {
+      "lucide": "CircleCheck",
+      "svg": "circle-check",
+      "uso": "Regularizado"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Lançar"
+    }
+  ],
+  "copy": {
+    "titulo": "Controle de férias",
+    "subtitulo": "Cada período aquisitivo dá 30 dias. A data limite é o fim do período concessivo: 12 meses depois que o período aquisitivo termina.",
+    "ctas": [
+      "Lançar férias",
+      "Salvar férias",
+      "Cancelar",
+      "Limpar"
+    ],
+    "campos": [
+      [
+        "Status",
+        "Todos · Férias pendentes · Regularizado"
+      ],
+      [
+        "Alerta",
+        "Todos · Vencidas · Limite em até 60 dias"
+      ]
+    ],
+    "sucesso": [
+      "Férias de {nome} lançadas: {inicio} a {fim}.",
+      "Férias atualizadas."
+    ],
+    "erros": [
+      "Saldo do período é de {saldo} dias.",
+      "Período sobrepõe férias já lançadas."
+    ]
+  },
+  "microInteracoes": [
+    "Retorno recalcula ao digitar dias.",
+    "Saldo do período aparece no select (\"01/03/2025–28/02/2026 · saldo 30\")."
+  ],
+  "qa": {
+    "especificos": [
+      "Data limite = fim aquisitivo + 12 meses.",
+      "Abono conta no saldo.",
+      "Alerta 60 dias correto na virada de mês."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Saldo e sobreposição validados."
+      },
+      {
+        "heuristica": "Visibilidade",
+        "aplicacao": "Vencidas e limites em destaque."
+      },
+      {
+        "heuristica": "Correspondência",
+        "aplicacao": "Termos da CLT (aquisitivo, concessivo, abono)."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

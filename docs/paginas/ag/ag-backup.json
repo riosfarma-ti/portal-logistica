@@ -1,0 +1,297 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "ag-backup",
+  "modulo": "ag",
+  "moduloNome": "Agendamento de recebimento",
+  "rota": "/agendamento/backup",
+  "acesso": "Usuário com módulo AG ou master",
+  "navegacao": "⇄ Backup e Dados",
+  "prd": {
+    "titulo": "Backup e Dados (Agendamento)",
+    "eyebrow": "BACKUP E DADOS",
+    "descricao": "Exporte para o Excel, traga o histórico da lista atual ou guarde uma cópia. A cópia guarda agendamentos, cadastros e anexos.",
+    "objetivo": "Exportar agendamentos, importar histórico da planilha antiga, salvar/restaurar cópia completa e apagar agendamentos.",
+    "problema": "Migração da planilha existente e cópias de segurança com anexos.",
+    "usuarios": [
+      "Agendador",
+      "Master"
+    ],
+    "requisitos": [
+      "Card \"Exportar para Excel (CSV)\": exporta os agendamentos do filtro atual da Agenda.",
+      "Card \"Importar histórico (CSV)\": escolher CSV, prévia (novos, ignorados), confirmar.",
+      "Card \"Cópia completa\": Salvar cópia (agendamentos, cadastros, anexos) / Restaurar cópia.",
+      "Card \"Apagar dados\": remove agendamentos e anexos; cadastros ficam (master)."
+    ],
+    "regras": [
+      "Importação ignora linhas já existentes (mesma data/hora + laboratório + NFs).",
+      "Laboratórios/transportadoras desconhecidos são criados com cor Cinza.",
+      "Datas aceitas: dd/mm/aaaa hh:mm e ISO.",
+      "Apagar exige confirmação digitando APAGAR."
+    ],
+    "metricas": [
+      "Histórico migrado sem duplicidade."
+    ]
+  },
+  "dados": {
+    "models": [
+      "AgSchedule",
+      "AgInvoice",
+      "AgAttachment",
+      "AgLab",
+      "AgCarrier"
+    ],
+    "prisma": "enum AgStatus {\n  AGUARDANDO_CHEGADA\n  EM_RECEBIMENTO\n  CONCLUIDO\n  REAGENDADO\n  NAO_COMPARECEU\n  CANCELADO\n  SEM_STATUS\n}\n\nmodel AgLab {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20) // nome da cor da paleta (ex.: \"Azul claro\")\n  schedules AgSchedule[]\n}\n\nmodel AgCarrier {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20)\n  schedules AgSchedule[]\n}\n\nmodel AgSchedule {\n  id           String         @id @default(cuid())\n  solicitacao  DateTime       @db.Date\n  agendamento  DateTime       // data + hora agendada\n  labId        String\n  lab          AgLab          @relation(fields: [labId], references: [id])\n  carrierId    String\n  carrier      AgCarrier      @relation(fields: [carrierId], references: [id])\n  totalNF      Int\n  totalVol     Decimal        @db.Decimal(12, 2)\n  pesoTotalKg  Decimal?       @db.Decimal(12, 3)\n  chegada      DateTime?\n  recebimento  DateTime?      // preenchido automaticamente ao concluir\n  motorista    String?        @db.VarChar(80)\n  placa        String?        @db.VarChar(10) // maiúsculas, ex. ABC 1D23\n  conhecimento String?        // CT-e, um por linha\n  status       AgStatus       @default(AGUARDANDO_CHEGADA)\n  userName     String?\n  importado    Boolean        @default(false)\n  createdAt    DateTime       @default(now())\n  updatedAt    DateTime       @updatedAt\n  nfs          AgInvoice[]\n  anexos       AgAttachment[]\n\n  @@index([agendamento])\n  @@index([status])\n}\n\nmodel AgInvoice {\n  id         String     @id @default(cuid())\n  scheduleId String\n  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)\n  nf         String     @db.VarChar(40)\n  volumes    Decimal?   @db.Decimal(12, 2)\n  pesoKg     Decimal?   @db.Decimal(12, 3)\n}\n\nmodel AgAttachment {\n  id         String     @id @default(cuid())\n  scheduleId String\n  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)\n  fileName   String\n  mimeType   String\n  sizeBytes  Int\n  storageKey String     // objeto no storage (S3/disco); o protótipo guarda base64\n  createdAt  DateTime   @default(now())\n}",
+    "operacoes": [
+      "GET /api/agendamento/csv?{filtros}",
+      "POST /api/agendamento/import-csv (dry-run → commit)",
+      "GET/POST /api/agendamento/backup (zip com JSON + anexos)",
+      "agSchedule.deleteMany() + remoção de anexos do storage"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/agendamento/backup\"] --> B[\"Exportar agendamentos do filtro atual\"]\n  A --> C[\"Escolher CSV\"] --> D[\"Prévia: N novos, M ignorados, erros por linha\"] --> E{\"Confirmar importação?\"}\n  E -->|\"Sim\"| F[\"Importar\"]\n  A --> G[\"Salvar cópia .zip\"]\n  A --> H[\"Restaurar cópia\"] --> I[\"Confirmar substituição\"]\n  A --> J{\"Master?\"}\n  J -->|\"Sim\"| K[\"Apagar agendamentos\"] --> L{\"Digitou APAGAR?\"}\n  L -->|\"Sim\"| M[\"Apagar agendamentos e anexos\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.feedback.danger-bg",
+        "valor": "#fde8e8"
+      },
+      {
+        "token": "color.feedback.danger-fg",
+        "valor": "#a62727"
+      },
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      },
+      {
+        "token": "color.feedback.notice-bg",
+        "valor": "#fff8ef"
+      }
+    ]
+  },
+  "layout": [
+    "Grade 2×2 de cards com feature-icon."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Agendamento (tag \"PILOTO\")"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Card",
+      "uso": "Cards de ação"
+    },
+    {
+      "nome": "Input type=file",
+      "uso": "CSV e cópia"
+    },
+    {
+      "nome": "Table",
+      "uso": "Prévia da importação"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Confirmações"
+    },
+    {
+      "nome": "Progress",
+      "uso": "Importação em andamento"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "CalendarDays",
+      "svg": "calendar-days",
+      "uso": "Menu · Agenda"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Novo agendamento"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Indicadores"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Laboratórios e Transportadoras"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "FileSpreadsheet",
+      "svg": "file-spreadsheet",
+      "uso": "Exportar CSV"
+    },
+    {
+      "lucide": "Upload",
+      "svg": "upload",
+      "uso": "Importar histórico"
+    },
+    {
+      "lucide": "ArrowLeftRight",
+      "svg": "arrow-left-right",
+      "uso": "Cópia completa"
+    },
+    {
+      "lucide": "TriangleAlert",
+      "svg": "triangle-alert",
+      "uso": "Apagar dados"
+    }
+  ],
+  "copy": {
+    "titulo": "Backup e Dados",
+    "subtitulo": "Exporte para o Excel, traga o histórico da lista atual ou guarde uma cópia. A cópia guarda agendamentos, cadastros e anexos.",
+    "ctas": [
+      "Exportar agendamentos",
+      "Escolher CSV",
+      "Salvar cópia",
+      "Restaurar cópia",
+      "Apagar agendamentos"
+    ],
+    "campos": [
+      [
+        "Exportar",
+        "Baixa os agendamentos do filtro atual da Agenda, uma linha por agendamento."
+      ],
+      [
+        "Importar",
+        "Traga o histórico da lista atual: exporte a lista para o Excel, salve como CSV e escolha o arquivo aqui. Linhas já existentes são ignoradas."
+      ],
+      [
+        "Cópia",
+        "Salva agendamentos, cadastros e anexos num arquivo, ou restaura uma cópia salva."
+      ],
+      [
+        "Apagar",
+        "Remove todos os agendamentos e anexos deste piloto. Os cadastros ficam. Salve uma cópia antes."
+      ]
+    ],
+    "sucesso": [
+      "{n} agendamentos importados, {m} ignorados.",
+      "Cópia restaurada."
+    ],
+    "erros": [
+      "Linha {x}: data de agendamento inválida.",
+      "Arquivo não parece um CSV da agenda."
+    ],
+    "confirmacoes": [
+      "Digite APAGAR para remover {n} agendamentos e {a} anexos."
+    ]
+  },
+  "microInteracoes": [
+    "Prévia lista erros por linha antes de importar.",
+    "Barra de progresso na importação longa."
+  ],
+  "qa": {
+    "especificos": [
+      "Reimportar o mesmo CSV não duplica.",
+      "Cópia restaurada traz anexos abrindo.",
+      "Apagar mantém laboratórios e transportadoras."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Dry-run antes de importar."
+      },
+      {
+        "heuristica": "Reconhecer, diagnosticar e recuperar",
+        "aplicacao": "Erros por linha."
+      },
+      {
+        "heuristica": "Controle e liberdade",
+        "aplicacao": "Cópia antes de apagar."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

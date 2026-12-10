@@ -1,0 +1,317 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "emb-saidas",
+  "modulo": "emb",
+  "moduloNome": "Controle de embalagens (Isopor · Caixa · Fita/Etiqueta)",
+  "rota": "/embalagens/[slot]/saidas",
+  "acesso": "Usuário com o módulo EMB_1, EMB_2 ou EMB_3 correspondente, ou master",
+  "navegacao": "− Saídas",
+  "prd": {
+    "titulo": "Saídas (Embalagens)",
+    "eyebrow": "REGISTRO DE SAÍDAS · {NOME DO CONTROLE}",
+    "descricao": "Registre o que sai do estoque. A saída de isopor baixa o isopor e a bateria de uma vez.",
+    "objetivo": "Registrar consumo de embalagens, incluindo a saída combinada de isopor + bateria por região e picking.",
+    "problema": "O consumo por região/rota não era medido e a bateria (gelo) era esquecida na baixa.",
+    "usuarios": [
+      "Expedição",
+      "Separação (picking)"
+    ],
+    "requisitos": [
+      "Todas as consultas filtram por `slot` (1, 2 ou 3) vindo da rota `/embalagens/[slot]`; o acesso exige o módulo EMB_{slot}.",
+      "Passo 1 \"Nova saída\": Data da saída*, Responsável, Produto*, Quantidade*, Registrar saída.",
+      "Passo 2 \"Nova saída de isopor\" (só quando o controle tem produtos isopor/bateria): Região* (autocomplete), Data*, Picking, Isopor (select), Quantidade*, Bateria (select), Quantidade bateria, Registrar saída de isopor.",
+      "Passo 3 \"Saídas registradas\": filtros Pesquisar (produto, picking ou responsável), De, Até, Região; tabela Data, Tipo, Produto, Quantidade, Região, Picking, Responsável, Ações."
+    ],
+    "regras": [
+      "Uma saída de isopor gera um EmbExit tipo ISOPOR com até 2 itens (isopor e bateria).",
+      "Quantidade > 0.",
+      "Se a quantidade deixar o saldo negativo, avisar e permitir confirmar.",
+      "Responsável da saída de isopor = usuário logado."
+    ],
+    "metricas": [
+      "Consumo por região disponível mensalmente."
+    ]
+  },
+  "dados": {
+    "models": [
+      "EmbExit",
+      "EmbExitItem",
+      "EmbProduct",
+      "EmbControl"
+    ],
+    "prisma": "model EmbControl {\n  slot      Int           @id // 1 | 2 | 3  → Modulo.EMB_1..3\n  nome      String        @db.VarChar(40) // renomeável pelo master\n  products  EmbProduct[]\n  suppliers EmbSupplier[]\n  entries   EmbEntry[]\n  exits     EmbExit[]\n}\n\nmodel EmbProduct {\n  id        String        @id @default(cuid())\n  slot      Int\n  control   EmbControl    @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  nome      String        @db.VarChar(80)\n  codigo    String?       @db.VarChar(40)\n  unidade   String        @default(\"UN\") @db.VarChar(10)\n  minimo    Decimal       @default(0) @db.Decimal(14, 3) // estoque mínimo\n  createdAt DateTime      @default(now())\n  updatedAt DateTime      @updatedAt\n  entries   EmbEntry[]\n  exitItems EmbExitItem[]\n\n  @@unique([slot, nome])\n}\n\nenum EmbExitTipo {\n  NORMAL\n  ISOPOR // baixa isopor + bateria na mesma saída\n}\n\nmodel EmbExit {\n  id          String        @id @default(cuid())\n  slot        Int\n  control     EmbControl    @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  tipo        EmbExitTipo   @default(NORMAL)\n  data        DateTime      @db.Date\n  responsavel String?       @db.VarChar(80)\n  regiao      String?       @db.VarChar(60)\n  picking     String?       @db.VarChar(60)\n  userName    String?\n  createdAt   DateTime      @default(now())\n  itens       EmbExitItem[]\n\n  @@index([slot, data])\n}\n\nmodel EmbExitItem {\n  id         String     @id @default(cuid())\n  exitId     String\n  exit       EmbExit    @relation(fields: [exitId], references: [id], onDelete: Cascade)\n  productId  String\n  product    EmbProduct @relation(fields: [productId], references: [id])\n  quantidade Decimal    @db.Decimal(14, 3)\n}",
+    "operacoes": [
+      "embExit.create({ data: { slot, tipo, data, regiao, picking, itens: { create: [...] } } })",
+      "embExit.findMany({ include: { itens: { include: { product: true } } } })",
+      "distinct regiao para autocomplete"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/embalagens/slot/saidas\"] --> B[\"Nova saída simples\"]\n  A --> C[\"Nova saída de isopor\"]\n  B --> D{\"Saldo suficiente?\"}\n  C --> D\n  D -->|\"Não\"| E[\"Aviso: saldo ficará negativo. Confirmar?\"]\n  D -->|\"Sim\"| F[\"Registrar\"]\n  E -->|\"Confirmar\"| F\n  F --> G[\"Saídas registradas\"]\n  C --> H[\"Região com sugestões das já usadas\"]\n  G --> I[\"Filtrar por região, período, texto\"]\n  G --> J[\"Excluir com confirmação\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      },
+      {
+        "token": "color.feedback.warning-bg",
+        "valor": "#fff0df"
+      },
+      {
+        "token": "typography.table",
+        "valor": "size: 12px"
+      },
+      {
+        "token": "layout.input-min-height",
+        "valor": "43px"
+      }
+    ]
+  },
+  "layout": [
+    "StepPanels 1 e 2 lado a lado em ≥ 1100px; passo 3 em largura total.",
+    "Passo 2 em grade de 3 colunas."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell; eyebrow e título mostram o nome do controle ativo"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Form",
+      "uso": "Saída simples e saída de isopor"
+    },
+    {
+      "nome": "Select",
+      "uso": "Produto, Isopor, Bateria, Região (filtro)"
+    },
+    {
+      "nome": "Combobox",
+      "uso": "Região (datalist)"
+    },
+    {
+      "nome": "DataTable",
+      "uso": "Saídas registradas"
+    },
+    {
+      "nome": "Badge",
+      "uso": "Tipo (Normal/Isopor)"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Saldo negativo e excluir"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Controle de Estoque"
+    },
+    {
+      "lucide": "CirclePlus",
+      "svg": "circle-plus",
+      "uso": "Menu · Entradas"
+    },
+    {
+      "lucide": "CircleMinus",
+      "svg": "circle-minus",
+      "uso": "Menu · Saídas"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Produtos"
+    },
+    {
+      "lucide": "Building2",
+      "svg": "building-2",
+      "uso": "Menu · Fornecedores"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "Snowflake",
+      "svg": "snowflake",
+      "uso": "Marca do controle Isopor (slot 1)"
+    },
+    {
+      "lucide": "Package",
+      "svg": "package",
+      "uso": "Marca do controle Caixa (slot 2)"
+    },
+    {
+      "lucide": "Tag",
+      "svg": "tag",
+      "uso": "Marca do controle Fita/Etiqueta (slot 3)"
+    },
+    {
+      "lucide": "Snowflake",
+      "svg": "snowflake",
+      "uso": "Saída de isopor"
+    },
+    {
+      "lucide": "BatteryFull",
+      "svg": "battery-full",
+      "uso": "Bateria"
+    },
+    {
+      "lucide": "MapPin",
+      "svg": "map-pin",
+      "uso": "Região"
+    },
+    {
+      "lucide": "ScanBarcode",
+      "svg": "scan-barcode",
+      "uso": "Picking"
+    },
+    {
+      "lucide": "Trash2",
+      "svg": "trash-2",
+      "uso": "Excluir"
+    }
+  ],
+  "copy": {
+    "titulo": "Saídas",
+    "subtitulo": "Registre o que sai do estoque. A saída de isopor baixa o isopor e a bateria de uma vez.",
+    "ctas": [
+      "Registrar saída",
+      "Registrar saída de isopor",
+      "Limpar"
+    ],
+    "campos": [
+      [
+        "Pesquisar",
+        "placeholder \"Produto, picking ou responsável\""
+      ],
+      [
+        "Região (filtro)",
+        "Todas as regiões"
+      ]
+    ],
+    "vazio": "Nenhuma saída no período.",
+    "sucesso": [
+      "Saída registrada."
+    ],
+    "erros": [
+      "Informe a região.",
+      "Escolha o isopor.",
+      "Quantidade deve ser maior que zero."
+    ],
+    "confirmacoes": [
+      "O saldo de {produto} ficará em {saldo}. Registrar mesmo assim?"
+    ]
+  },
+  "microInteracoes": [
+    "Saldo atual aparece ao lado do select de produto (\"Saldo: 120 UN\").",
+    "Ao escolher isopor, sugere a bateria e a quantidade igual.",
+    "Região aprende novas entradas."
+  ],
+  "qa": {
+    "especificos": [
+      "Saída de isopor cria um registro com 2 itens.",
+      "Filtro de região lista apenas regiões usadas.",
+      "Excluir saída devolve o saldo."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Aviso de saldo negativo."
+      },
+      {
+        "heuristica": "Correspondência com o mundo real",
+        "aplicacao": "Região e picking como na operação."
+      },
+      {
+        "heuristica": "Eficiência",
+        "aplicacao": "Isopor e bateria em uma única ação."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

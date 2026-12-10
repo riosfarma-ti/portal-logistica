@@ -1,0 +1,340 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "nfd-nova",
+  "modulo": "nfd",
+  "moduloNome": "Devolução a fornecedores (NFD)",
+  "rota": "/nfd/nova  (edição: /nfd/[id]/editar)",
+  "acesso": "Usuário com módulo NFD ou master",
+  "navegacao": "＋ Nova Ocorrência",
+  "prd": {
+    "titulo": "Nova ocorrência (NFD)",
+    "eyebrow": "REGISTRO DE DEVOLUÇÃO",
+    "descricao": "Comece pela nota fiscal de origem e preencha os dados da devolução ao fornecedor.",
+    "objetivo": "Registrar (ou editar) uma devolução a fornecedor a partir da NFO, com motivo, status e dados de NFD, CT-e, coleta e valores.",
+    "problema": "Registros incompletos ou duplicados na planilha dificultavam cobrar fornecedores e transportadoras.",
+    "usuarios": [
+      "Analista de devoluções"
+    ],
+    "requisitos": [
+      "Passo 01 \"Nota fiscal de origem\": campo Número da NFO (obrigatório). Os demais campos ficam desabilitados até a NFO ser informada.",
+      "Passo 02 \"Informações da ocorrência\": Fornecedor*, Motivo* (select), Data de início* (padrão hoje), Status* (padrão = 1º status), CTE, Transportadora, Número da NFD, Emissão da NFD, Data da coleta, Total NFD (R$), Valor da devolução (R$).",
+      "Fornecedor e transportadora com autocomplete a partir dos valores já usados.",
+      "Ao informar NFO já existente, avisar e oferecer abrir a ocorrência existente.",
+      "Salvar cria o registro e um item de histórico \"Criação\"; na edição, cada campo alterado gera histórico \"Edição\" e troca de status gera \"Status\".",
+      "Botões Cancelar (volta sem salvar) e Salvar ocorrência."
+    ],
+    "regras": [
+      "Várias NFO na mesma ocorrência são separadas por \"/\".",
+      "Datas opcionais não podem ser anteriores à Data de início (coleta, emissão NFD).",
+      "Valores ≥ 0, duas casas decimais.",
+      "Ao escolher um status final sem data de coleta e o status for \"Coletado\", sugerir a data de hoje."
+    ],
+    "metricas": [
+      "Tempo médio de cadastro < 60 s.",
+      "Ocorrências duplicadas por NFO = 0."
+    ]
+  },
+  "dados": {
+    "models": [
+      "NfdOccurrence",
+      "NfdReason",
+      "NfdStatus",
+      "NfdHistory"
+    ],
+    "prisma": "model NfdReason {\n  id          String          @id @default(cuid())\n  nome        String          @unique @db.VarChar(60)\n  ordem       Int             @default(0)\n  occurrences NfdOccurrence[]\n}\n\nmodel NfdStatus {\n  id          String          @id @default(cuid())\n  nome        String          @unique @db.VarChar(60)\n  final       Boolean         @default(false) // \"Conclui a NFD\"\n  ordem       Int             @default(0)     // ordem 0 = status inicial\n  occurrences NfdOccurrence[]\n}\n\nmodel NfdOccurrence {\n  id          String       @id @default(cuid())\n  nfo         String       @db.VarChar(120) // várias NFO separadas por \"/\"\n  fornecedor  String       @db.VarChar(120) // campo \"lab\" no protótipo\n  reasonId    String\n  reason      NfdReason    @relation(fields: [reasonId], references: [id])\n  statusId    String\n  status      NfdStatus    @relation(fields: [statusId], references: [id])\n  openedAt    DateTime     @db.Date\n  cte         String?      @db.VarChar(60)\n  carrier     String?      @db.VarChar(120)\n  nfd         String?      @db.VarChar(60)\n  nfdIssuedAt DateTime?    @db.Date\n  collectedAt DateTime?    @db.Date\n  nfdValue    Decimal?     @db.Decimal(14, 2)\n  returnValue Decimal?     @db.Decimal(14, 2)\n  createdAt   DateTime     @default(now())\n  updatedAt   DateTime     @updatedAt\n  history     NfdHistory[]\n\n  @@index([statusId])\n  @@index([reasonId])\n  @@index([openedAt])\n  @@index([fornecedor])\n}\n\nmodel NfdHistory {\n  id           String        @id @default(cuid())\n  occurrenceId String\n  occurrence   NfdOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)\n  at           DateTime      @default(now())\n  type         String        @db.VarChar(40) // Criação | Status | Edição | Importação\n  message      String\n  userName     String?\n\n  @@index([occurrenceId, at])\n}",
+    "operacoes": [
+      "prisma.nfdOccurrence.findFirst({ where: { nfo: { contains: nfo } } })",
+      "prisma.nfdOccurrence.create({ data: {..., history: { create: { type: \"Criação\", message } } } })",
+      "prisma.nfdOccurrence.update + nfdHistory.createMany (diff)"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/nfd/nova\"] --> B[\"Passo 01: informar NFO\"]\n  B --> C{\"NFO já cadastrada?\"}\n  C -->|\"Sim\"| D[\"Aviso com link Abrir ocorrência existente\"]\n  C -->|\"Não\"| E[\"Libera passo 02\"]\n  D -->|\"Continuar mesmo assim\"| E\n  E --> F[\"Fornecedor, motivo, data, status e opcionais\"]\n  F --> G[\"Salvar ocorrência\"]\n  G --> H{\"Validação ok?\"}\n  H -->|\"Não\"| I[\"Erros nos campos\"] --> F\n  H -->|\"Sim\"| J[\"Criar + histórico Criação\"]\n  J --> K[\"Toast e ir para /nfd/ocorrencias com a nova linha destacada\"]\n  F -->|\"Cancelar\"| L[\"Voltar à página anterior\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "layout.input-min-height",
+        "valor": "43px"
+      },
+      {
+        "token": "radius.sm",
+        "valor": "7px"
+      },
+      {
+        "token": "color.neutral.input-border",
+        "valor": "#ddd1c5"
+      },
+      {
+        "token": "color.feedback.required",
+        "valor": "#c0392b"
+      },
+      {
+        "token": "typography.label",
+        "valor": "size: 12px, weight: 600"
+      },
+      {
+        "token": "typography.hint",
+        "valor": "size: 11px, weight: 400, color: text-muted"
+      },
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      }
+    ]
+  },
+  "layout": [
+    "StepPanel 01 com o campo NFO (largura metade) e dica abaixo.",
+    "StepPanel 02 com form-grid de 2 colunas (gap 20px).",
+    "Rodapé do formulário alinhado à direita: Cancelar (outline) + Salvar ocorrência (primário)."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell com o menu do módulo NFD"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts de sucesso e erro"
+    },
+    {
+      "nome": "Form (react-hook-form + zod)",
+      "uso": "Formulário inteiro"
+    },
+    {
+      "nome": "Input",
+      "uso": "NFO, CTE, NFD, valores"
+    },
+    {
+      "nome": "Combobox (Command + Popover)",
+      "uso": "Fornecedor e Transportadora com sugestões"
+    },
+    {
+      "nome": "Select",
+      "uso": "Motivo e Status"
+    },
+    {
+      "nome": "DateField",
+      "uso": "Datas"
+    },
+    {
+      "nome": "MoneyInput",
+      "uso": "Total NFD e Valor da devolução"
+    },
+    {
+      "nome": "Alert",
+      "uso": "Aviso de NFO duplicada"
+    },
+    {
+      "nome": "Button",
+      "uso": "Cancelar / Salvar"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Dashboard"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Nova Ocorrência"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Acompanhamento de NFD"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Gráficos e Indicadores"
+    },
+    {
+      "lucide": "Settings2",
+      "svg": "settings-2",
+      "uso": "Menu · Motivos e Status"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "FileText",
+      "svg": "file-text",
+      "uso": "Passo 01 NFO"
+    },
+    {
+      "lucide": "ClipboardList",
+      "svg": "clipboard-list",
+      "uso": "Passo 02"
+    },
+    {
+      "lucide": "Truck",
+      "svg": "truck",
+      "uso": "Transportadora"
+    },
+    {
+      "lucide": "TriangleAlert",
+      "svg": "triangle-alert",
+      "uso": "NFO duplicada"
+    },
+    {
+      "lucide": "Save",
+      "svg": "save",
+      "uso": "Salvar ocorrência"
+    }
+  ],
+  "copy": {
+    "titulo": "Nova ocorrência (edição: \"Editar ocorrência\")",
+    "subtitulo": "Comece pela nota fiscal de origem e preencha os dados da devolução ao fornecedor.",
+    "ctas": [
+      "Cancelar",
+      "Salvar ocorrência"
+    ],
+    "campos": [
+      [
+        "Número da NFO",
+        "placeholder \"Ex.: 123456\" · dica \"Informe o número para liberar o cadastro. Havendo mais de uma NFO, separe com “/”.\""
+      ],
+      [
+        "Fornecedor",
+        "placeholder \"Nome do fornecedor\""
+      ],
+      [
+        "Motivo",
+        "opção inicial \"Selecione o motivo\""
+      ],
+      [
+        "CTE (opcional)",
+        "placeholder \"Número do CTE\""
+      ],
+      [
+        "Número da NFD (opcional)",
+        "placeholder \"Informe se já emitida\""
+      ],
+      [
+        "Valores",
+        "placeholder \"0,00\""
+      ]
+    ],
+    "sucesso": [
+      "Ocorrência da NFO {nfo} registrada.",
+      "Ocorrência atualizada."
+    ],
+    "erros": [
+      "Informe o número da NFO.",
+      "Selecione o motivo.",
+      "A data da coleta não pode ser anterior à data de início.",
+      "A NFO {nfo} já tem uma ocorrência ({status})."
+    ]
+  },
+  "microInteracoes": [
+    "Passo 02 fica com opacidade 50% e inert até a NFO ser digitada; ao liberar, faz fade-in.",
+    "Valores formatam para 1.234,56 ao sair do campo.",
+    "Ctrl+Enter salva.",
+    "Ao sair com alterações não salvas, perguntar antes."
+  ],
+  "qa": {
+    "especificos": [
+      "Sem NFO, nenhum outro campo é editável.",
+      "Status inicial = primeiro status cadastrado.",
+      "Edição grava histórico apenas dos campos alterados.",
+      "NFO \"123/456\" é aceita e pesquisável por \"456\"."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Passo 02 bloqueado sem NFO; aviso de duplicidade."
+      },
+      {
+        "heuristica": "Flexibilidade e eficiência",
+        "aplicacao": "Autocomplete e Ctrl+Enter."
+      },
+      {
+        "heuristica": "Correspondência com o mundo real",
+        "aplicacao": "Vocabulário fiscal: NFO, NFD, CTE."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

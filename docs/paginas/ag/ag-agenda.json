@@ -1,0 +1,353 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "ag-agenda",
+  "modulo": "ag",
+  "moduloNome": "Agendamento de recebimento",
+  "rota": "/agendamento",
+  "acesso": "Usuário com módulo AG ou master",
+  "navegacao": "▦ Agenda",
+  "prd": {
+    "titulo": "Agenda de recebimento",
+    "eyebrow": "AGENDAMENTO DE RECEBIMENTO",
+    "descricao": "Cargas agendadas por dia, com notas fiscais, volumes e situação do recebimento.",
+    "objetivo": "Organizar a doca: ver as cargas do dia e dos próximos dias, identificar atrasos e atualizar o status do recebimento.",
+    "problema": "Cargas chegando sem aviso ou fora do horário congestionavam o recebimento.",
+    "usuarios": [
+      "Conferente / recebimento",
+      "Encarregado de logística",
+      "Compras"
+    ],
+    "requisitos": [
+      "Métricas: Agendados para hoje, Volumes previstos hoje, Pendentes hoje, Recebidos hoje, Atrasados, Próximos 7 dias.",
+      "QuickFilters: Hoje, Amanhã, Próximos 7 dias, Atrasados, Este mês, Tudo.",
+      "FilterBar: Pesquisar (NF, motorista, placa, conhecimento), De, Até, Status, Laboratório, Transportadora, Limpar.",
+      "Lista agrupada por dia (Collapsible): cabeçalho \"Seg, 06/01/2026 · N cargas · V volumes\"; tabela Hora, Laboratório (ColorTag), Transportadora (ColorTag), NFs (uma por linha), Volumes, Peso, Motorista/Placa, Status (StatusBadge), Anexos (clip), Ações.",
+      "Ações: Editar, alterar Status rápido (menu), Excluir.",
+      "Botão \"+ Novo agendamento\"."
+    ],
+    "regras": [
+      "Atrasado = status Aguardando Chegada e data/hora agendada < agora; linha com fundo #fff7f0.",
+      "Grupo de hoje aberto por padrão; dias passados recolhidos.",
+      "Ao mudar para Concluído sem data de recebimento, preencher com agora.",
+      "Escolher o filtro rápido Atrasados força Status = Aguardando Chegada; trocar de atalho limpa esse status."
+    ],
+    "metricas": [
+      "% de cargas com chegada no horário.",
+      "Não comparecimentos por transportadora."
+    ]
+  },
+  "dados": {
+    "models": [
+      "AgSchedule",
+      "AgInvoice",
+      "AgAttachment",
+      "AgLab",
+      "AgCarrier"
+    ],
+    "prisma": "enum AgStatus {\n  AGUARDANDO_CHEGADA\n  EM_RECEBIMENTO\n  CONCLUIDO\n  REAGENDADO\n  NAO_COMPARECEU\n  CANCELADO\n  SEM_STATUS\n}\n\nmodel AgLab {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20) // nome da cor da paleta (ex.: \"Azul claro\")\n  schedules AgSchedule[]\n}\n\nmodel AgCarrier {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20)\n  schedules AgSchedule[]\n}\n\nmodel AgSchedule {\n  id           String         @id @default(cuid())\n  solicitacao  DateTime       @db.Date\n  agendamento  DateTime       // data + hora agendada\n  labId        String\n  lab          AgLab          @relation(fields: [labId], references: [id])\n  carrierId    String\n  carrier      AgCarrier      @relation(fields: [carrierId], references: [id])\n  totalNF      Int\n  totalVol     Decimal        @db.Decimal(12, 2)\n  pesoTotalKg  Decimal?       @db.Decimal(12, 3)\n  chegada      DateTime?\n  recebimento  DateTime?      // preenchido automaticamente ao concluir\n  motorista    String?        @db.VarChar(80)\n  placa        String?        @db.VarChar(10) // maiúsculas, ex. ABC 1D23\n  conhecimento String?        // CT-e, um por linha\n  status       AgStatus       @default(AGUARDANDO_CHEGADA)\n  userName     String?\n  importado    Boolean        @default(false)\n  createdAt    DateTime       @default(now())\n  updatedAt    DateTime       @updatedAt\n  nfs          AgInvoice[]\n  anexos       AgAttachment[]\n\n  @@index([agendamento])\n  @@index([status])\n}\n\nmodel AgInvoice {\n  id         String     @id @default(cuid())\n  scheduleId String\n  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)\n  nf         String     @db.VarChar(40)\n  volumes    Decimal?   @db.Decimal(12, 2)\n  pesoKg     Decimal?   @db.Decimal(12, 3)\n}\n\nmodel AgAttachment {\n  id         String     @id @default(cuid())\n  scheduleId String\n  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)\n  fileName   String\n  mimeType   String\n  sizeBytes  Int\n  storageKey String     // objeto no storage (S3/disco); o protótipo guarda base64\n  createdAt  DateTime   @default(now())\n}",
+    "operacoes": [
+      "agSchedule.findMany({ where: { agendamento: { gte, lt }, status, labId, carrierId, OR: busca }, include: { lab, carrier, nfs, _count: { select: { anexos: true } } }, orderBy: { agendamento: \"asc\" } })",
+      "agSchedule.update({ data: { status, recebimento } })"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/agendamento\"] --> B[\"Métricas do dia\"]\n  A --> C[\"Atalho: Hoje por padrão\"]\n  C --> D[\"Filtros adicionais\"]\n  D --> E[\"Grupos por dia\"]\n  E --> F[\"Linha do agendamento\"]\n  F --> G[\"Status rápido\"] --> H{\"Concluído?\"}\n  H -->|\"Sim\"| I[\"Preencher recebimento = agora\"] --> J[\"Salvar\"]\n  H -->|\"Não\"| J\n  F --> K[\"Editar\"] --> L[\"/agendamento/id/editar\"]\n  F --> M[\"Anexo\"] --> N[\"Abrir arquivo\"]\n  B -->|\"Atrasados\"| O[\"Atalho Atrasados\"] --> E\n  A -->|\"+ Novo agendamento\"| P[\"/agendamento/novo\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.status-agendamento.aguardando-chegada",
+        "valor": "bg #fff0df · fg #98500b"
+      },
+      {
+        "token": "color.status-agendamento.em-recebimento",
+        "valor": "bg #fff6c7 · fg #7a5b00"
+      },
+      {
+        "token": "color.status-agendamento.concluido",
+        "valor": "bg #3f7d0f · fg #ffffff"
+      },
+      {
+        "token": "color.status-agendamento.reagendado",
+        "valor": "bg #ece1f7 · fg #6a2c91"
+      },
+      {
+        "token": "color.status-agendamento.nao-compareceu",
+        "valor": "bg #fde8e8 · fg #a62727"
+      },
+      {
+        "token": "color.status-agendamento.cancelado",
+        "valor": "bg #eeeeee · fg #666666"
+      },
+      {
+        "token": "color.status-agendamento.sem-status",
+        "valor": "bg #eeeeee · fg #666666"
+      },
+      {
+        "token": "color.brand.tint-50",
+        "valor": "#fff7f0"
+      },
+      {
+        "token": "color.neutral.surface-2",
+        "valor": "#fdf9f5"
+      },
+      {
+        "token": "radius.pill",
+        "valor": "20px"
+      }
+    ]
+  },
+  "layout": [
+    "MetricGrid de 6 (3×2).",
+    "QuickFilters em linha de pílulas (gap 6px).",
+    "FilterBar 2fr + 5 colunas + Limpar.",
+    "Cada dia é um card com cabeçalho #fdf9f5, seta que gira 90° ao abrir e tabela compacta."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Agendamento (tag \"PILOTO\")"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Card",
+      "uso": "Métricas"
+    },
+    {
+      "nome": "ToggleGroup",
+      "uso": "QuickFilters"
+    },
+    {
+      "nome": "Collapsible",
+      "uso": "Grupo por dia"
+    },
+    {
+      "nome": "Table",
+      "uso": "Cargas do dia"
+    },
+    {
+      "nome": "Badge",
+      "uso": "StatusBadge e ColorTag"
+    },
+    {
+      "nome": "DropdownMenu",
+      "uso": "Status rápido"
+    },
+    {
+      "nome": "Tooltip",
+      "uso": "NFs e anexos"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Excluir"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "CalendarDays",
+      "svg": "calendar-days",
+      "uso": "Menu · Agenda"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Novo agendamento"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Indicadores"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Laboratórios e Transportadoras"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "CalendarClock",
+      "svg": "calendar-clock",
+      "uso": "Marca do módulo"
+    },
+    {
+      "lucide": "Clock",
+      "svg": "clock",
+      "uso": "Hora agendada / atrasado"
+    },
+    {
+      "lucide": "FlaskConical",
+      "svg": "flask-conical",
+      "uso": "Laboratório"
+    },
+    {
+      "lucide": "Truck",
+      "svg": "truck",
+      "uso": "Transportadora"
+    },
+    {
+      "lucide": "Paperclip",
+      "svg": "paperclip",
+      "uso": "Anexos"
+    },
+    {
+      "lucide": "ChevronRight",
+      "svg": "chevron-right",
+      "uso": "Abrir/fechar dia"
+    },
+    {
+      "lucide": "Search",
+      "svg": "search",
+      "uso": "Pesquisar"
+    },
+    {
+      "lucide": "MoreHorizontal",
+      "svg": "more-horizontal",
+      "uso": "Ações"
+    }
+  ],
+  "copy": {
+    "titulo": "Agenda de recebimento",
+    "subtitulo": "Cargas agendadas por dia, com notas fiscais, volumes e situação do recebimento.",
+    "ctas": [
+      "+ Novo agendamento",
+      "Hoje",
+      "Amanhã",
+      "Próximos 7 dias",
+      "Atrasados",
+      "Este mês",
+      "Tudo",
+      "Limpar"
+    ],
+    "campos": [
+      [
+        "Pesquisar",
+        "placeholder \"NF, motorista, placa, conhecimento\""
+      ],
+      [
+        "Cabeçalho do dia",
+        "{Dia da semana}, {dd/mm/aaaa} · {n} cargas · {v} volumes"
+      ]
+    ],
+    "vazio": "Nenhuma carga agendada para este filtro.",
+    "sucesso": [
+      "Status alterado para {status}.",
+      "Agendamento excluído."
+    ],
+    "confirmacoes": [
+      "Excluir o agendamento de {laboratorio} em {data hora}? Os anexos também serão apagados."
+    ]
+  },
+  "microInteracoes": [
+    "Atalho ativo em laranja preenchido.",
+    "Seta do dia gira com transição de 150ms.",
+    "Linhas atrasadas com fundo laranja claro e ícone de relógio.",
+    "Métrica \"Atrasados\" clicável aplica o atalho."
+  ],
+  "qa": {
+    "especificos": [
+      "Atrasado só para Aguardando Chegada no passado.",
+      "Grupo de hoje abre sozinho.",
+      "Busca por placa ignora espaço e hífen.",
+      "Cores de lab/transportadora vêm do cadastro."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Visibilidade do status",
+        "aplicacao": "Métricas do dia e destaque de atrasos."
+      },
+      {
+        "heuristica": "Eficiência",
+        "aplicacao": "Atalhos de período e status rápido."
+      },
+      {
+        "heuristica": "Correspondência com o mundo real",
+        "aplicacao": "Agenda organizada por dia como a doca trabalha."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

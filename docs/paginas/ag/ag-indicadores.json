@@ -1,0 +1,257 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "ag-indicadores",
+  "modulo": "ag",
+  "moduloNome": "Agendamento de recebimento",
+  "rota": "/agendamento/indicadores",
+  "acesso": "Usuário com módulo AG ou master",
+  "navegacao": "▥ Indicadores",
+  "prd": {
+    "titulo": "Indicadores do recebimento",
+    "eyebrow": "INDICADORES",
+    "descricao": "Volume agendado, comparecimento e pontualidade no período.",
+    "objetivo": "Medir volume agendado, comparecimento e pontualidade por laboratório, transportadora, horário e status.",
+    "problema": "Sem números não havia como cobrar transportadoras que faltam ou atrasam.",
+    "usuarios": [
+      "Gestor de logística",
+      "Compras"
+    ],
+    "requisitos": [
+      "Filtros De, Até e atalho \"Este mês\".",
+      "Métricas: Agendamentos, Notas fiscais, Volumes, Recebidos (concluídos), Não compareceu, Chegada no horário (%).",
+      "BarList \"Por laboratório\", \"Por transportadora\", \"Por horário agendado\" (faixas de hora), \"Por status\"."
+    ],
+    "regras": [
+      "Chegada no horário = (chegada ou, sem ela, recebimento) ≤ agendamento + 30 min, entre os que têm chegada ou recebimento.",
+      "Cancelados não entram no comparecimento.",
+      "Barras usam a cor cadastrada do laboratório/transportadora."
+    ],
+    "metricas": [
+      "Pontualidade ≥ 85%."
+    ]
+  },
+  "dados": {
+    "models": [
+      "AgSchedule",
+      "AgInvoice",
+      "AgLab",
+      "AgCarrier"
+    ],
+    "prisma": "enum AgStatus {\n  AGUARDANDO_CHEGADA\n  EM_RECEBIMENTO\n  CONCLUIDO\n  REAGENDADO\n  NAO_COMPARECEU\n  CANCELADO\n  SEM_STATUS\n}\n\nmodel AgLab {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20) // nome da cor da paleta (ex.: \"Azul claro\")\n  schedules AgSchedule[]\n}\n\nmodel AgCarrier {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20)\n  schedules AgSchedule[]\n}\n\nmodel AgSchedule {\n  id           String         @id @default(cuid())\n  solicitacao  DateTime       @db.Date\n  agendamento  DateTime       // data + hora agendada\n  labId        String\n  lab          AgLab          @relation(fields: [labId], references: [id])\n  carrierId    String\n  carrier      AgCarrier      @relation(fields: [carrierId], references: [id])\n  totalNF      Int\n  totalVol     Decimal        @db.Decimal(12, 2)\n  pesoTotalKg  Decimal?       @db.Decimal(12, 3)\n  chegada      DateTime?\n  recebimento  DateTime?      // preenchido automaticamente ao concluir\n  motorista    String?        @db.VarChar(80)\n  placa        String?        @db.VarChar(10) // maiúsculas, ex. ABC 1D23\n  conhecimento String?        // CT-e, um por linha\n  status       AgStatus       @default(AGUARDANDO_CHEGADA)\n  userName     String?\n  importado    Boolean        @default(false)\n  createdAt    DateTime       @default(now())\n  updatedAt    DateTime       @updatedAt\n  nfs          AgInvoice[]\n  anexos       AgAttachment[]\n\n  @@index([agendamento])\n  @@index([status])\n}\n\nmodel AgInvoice {\n  id         String     @id @default(cuid())\n  scheduleId String\n  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)\n  nf         String     @db.VarChar(40)\n  volumes    Decimal?   @db.Decimal(12, 2)\n  pesoKg     Decimal?   @db.Decimal(12, 3)\n}",
+    "operacoes": [
+      "agSchedule.findMany({ where: { agendamento: período }, select: { status, chegada, agendamento, totalNF, totalVol, labId, carrierId } }) + agregações",
+      "ou $queryRaw com GROUP BY"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/agendamento/indicadores\"] --> B[\"Período: Este mês por padrão\"]\n  B --> C[\"Métricas\"]\n  B --> D[\"Por laboratório\"]\n  B --> E[\"Por transportadora\"]\n  B --> F[\"Por horário agendado\"]\n  B --> G[\"Por status\"]\n  E -->|\"clique\"| H[\"Agenda filtrada pela transportadora no período\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.palette-cadastro.azul-claro",
+        "valor": "bg #7cc4f2 · fg #0b3f66"
+      },
+      {
+        "token": "color.palette-cadastro.laranja",
+        "valor": "bg #ffe1c6 · fg #9a4507"
+      },
+      {
+        "token": "typography.metric",
+        "valor": "size: 32px, lineHeight: 1.2, weight: 700, color: brand.primary"
+      },
+      {
+        "token": "color.chart.series",
+        "valor": "bg #d9620a · fg #087564"
+      }
+    ]
+  },
+  "layout": [
+    "Filtros em linha; MetricGrid 3×2; grade 2×2 de BarList.",
+    "BarList: rótulo 150px · barra · valor 130px."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Agendamento (tag \"PILOTO\")"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Card",
+      "uso": "Métricas e painéis"
+    },
+    {
+      "nome": "BarList",
+      "uso": "Rankings"
+    },
+    {
+      "nome": "DateField",
+      "uso": "Período"
+    },
+    {
+      "nome": "Button",
+      "uso": "Este mês"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "CalendarDays",
+      "svg": "calendar-days",
+      "uso": "Menu · Agenda"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Novo agendamento"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Indicadores"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Laboratórios e Transportadoras"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "Timer",
+      "svg": "timer",
+      "uso": "Chegada no horário"
+    },
+    {
+      "lucide": "UserX",
+      "svg": "user-x",
+      "uso": "Não compareceu"
+    },
+    {
+      "lucide": "Boxes",
+      "svg": "boxes",
+      "uso": "Volumes"
+    },
+    {
+      "lucide": "FileText",
+      "svg": "file-text",
+      "uso": "Notas fiscais"
+    }
+  ],
+  "copy": {
+    "titulo": "Indicadores do recebimento",
+    "subtitulo": "Volume agendado, comparecimento e pontualidade no período.",
+    "ctas": [
+      "Este mês"
+    ],
+    "vazio": "Nenhum agendamento no período."
+  },
+  "microInteracoes": [
+    "Barras crescem na entrada.",
+    "Tooltip: \"Transportadora X · 12 agendamentos · 2 faltas\"."
+  ],
+  "qa": {
+    "especificos": [
+      "% de pontualidade ignora cargas sem chegada e sem recebimento.",
+      "Cancelados fora do comparecimento.",
+      "Período inválido (De > Até) mostra erro."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Visibilidade",
+        "aplicacao": "Pontualidade em destaque."
+      },
+      {
+        "heuristica": "Correspondência com o mundo real",
+        "aplicacao": "Faixas por horário da doca."
+      },
+      {
+        "heuristica": "Reconhecer",
+        "aplicacao": "Cores iguais às da agenda."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

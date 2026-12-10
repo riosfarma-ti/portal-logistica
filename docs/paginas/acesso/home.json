@@ -1,0 +1,277 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "home",
+  "modulo": "acesso",
+  "moduloNome": "Acesso e navegação",
+  "rota": "/",
+  "acesso": "Usuário autenticado",
+  "navegacao": null,
+  "prd": {
+    "titulo": "Home · Escolha do controle",
+    "eyebrow": "—",
+    "descricao": "Escolha o controle para começar.",
+    "objetivo": "Ponto de entrada após o login: mostrar somente os módulos liberados para o usuário e levar ao painel de cada um.",
+    "problema": "O portal reúne 7 controles independentes; cada pessoa usa só alguns.",
+    "usuarios": [
+      "Todos os usuários autenticados."
+    ],
+    "requisitos": [
+      "Cards de módulo: Devolução a fornecedores, Devolução de clientes, Agendamento de recebimento, Gestão de pessoas e os 3 controles de embalagem (nome editável pelo master).",
+      "Cada card mostra ícone, kicker (ex.: CONTROLE DE EMBALAGENS), nome, descrição curta e contador (ex.: \"1.071 ocorrências\", \"12 produtos\").",
+      "Mostrar só os módulos de `user.modulos`; master vê todos.",
+      "Bloco do usuário: \"Olá, {nome}\", badge do perfil, botões Usuários e permissões (só master) e Sair.",
+      "Se nenhum módulo estiver liberado, mostrar mensagem orientando a falar com o master.",
+      "Rodapé com indicador \"Sem dependência de internet · Seus dados ficam neste navegador\" (protótipo) ou status do servidor (produção)."
+    ],
+    "regras": [
+      "Clicar em um card abre a página inicial do módulo (dashboard, agenda, painel ou estoque).",
+      "O último módulo usado fica salvo e é destacado."
+    ],
+    "metricas": [
+      "Tempo até abrir o módulo < 3 s.",
+      "Nenhum card visível sem permissão."
+    ]
+  },
+  "dados": {
+    "models": [
+      "User",
+      "EmbControl"
+    ],
+    "prisma": "enum Perfil {\n  MASTER   // gerencia usuários e tem acesso total\n  OPERADOR // usa apenas os módulos liberados\n}\n\nenum Modulo {\n  NFD        // Devolução a fornecedores\n  CLI        // Devolução de clientes\n  AG         // Agendamento de recebimento\n  RH         // Gestão de pessoas\n  EMB_1      // Embalagens · slot 1 (padrão: Isopor)\n  EMB_2      // Embalagens · slot 2 (padrão: Caixa)\n  EMB_3      // Embalagens · slot 3 (padrão: Fita/Etiqueta)\n}\n\nmodel User {\n  id           String    @id @default(cuid())\n  nome         String    @db.VarChar(80)\n  login        String    @unique @db.VarChar(40) // ^[a-z0-9._-]{3,40}$\n  passwordHash String    // argon2id (o protótipo usa sha256 x500 + salt)\n  perfil       Perfil    @default(OPERADOR)\n  modulos      Modulo[]\n  ativo        Boolean   @default(true)\n  createdAt    DateTime  @default(now())\n  updatedAt    DateTime  @updatedAt\n  sessions     Session[]\n}\n\nmodel EmbControl {\n  slot      Int           @id // 1 | 2 | 3  → Modulo.EMB_1..3\n  nome      String        @db.VarChar(40) // renomeável pelo master\n  products  EmbProduct[]\n  suppliers EmbSupplier[]\n  entries   EmbEntry[]\n  exits     EmbExit[]\n}",
+    "operacoes": [
+      "getSession() → user.modulos",
+      "contagens: prisma.nfdOccurrence.count(), prisma.cliReturn.count(), prisma.agSchedule.count({ where: { agendamento: hoje } }), prisma.employee.count({ where: { ativo: true } }), prisma.embProduct.count({ where: { slot } })"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"Login ok\"] --> B[\"Home\"]\n  B --> C{\"Usuário tem módulos?\"}\n  C -->|\"Não\"| D[\"Mensagem: fale com o master\"]\n  C -->|\"Sim\"| E[\"Cards dos módulos liberados\"]\n  E --> F[\"NFD → /nfd\"]\n  E --> G[\"Clientes → /clientes\"]\n  E --> H[\"Agendamento → /agendamento\"]\n  E --> I[\"Pessoas → /pessoas\"]\n  E --> J[\"Embalagens slot 1, 2, 3 → /embalagens/slot\"]\n  B --> K{\"Perfil master?\"}\n  K -->|\"Sim\"| M[\"Botão Usuários e permissões → /admin/usuarios\"]\n  B --> N[\"Sair → encerra sessão → /login\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      },
+      {
+        "token": "shadow.card-home",
+        "valor": "0 10px 30px #b8520a14"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      }
+    ]
+  },
+  "layout": [
+    "Fundo branco com borda superior de 8px #f58220; conteúdo centralizado verticalmente.",
+    "Hero: logo 210px, separador laranja curto, h1 \"Portal da Logística\", lead \"Escolha o controle para começar\".",
+    "Cards em linha flexível com quebra (até 6 por linha em 1180px); cada card com borda superior 4px laranja e sombra suave.",
+    "Bloco do usuário centralizado abaixo dos cards; rodapé com ponto verde."
+  ],
+  "componentes": [
+    {
+      "nome": "Card (como button)",
+      "uso": "Card de módulo clicável inteiro"
+    },
+    {
+      "nome": "Badge",
+      "uso": "Perfil do usuário e contador do módulo"
+    },
+    {
+      "nome": "Button",
+      "uso": "Usuários e permissões / Sair"
+    },
+    {
+      "nome": "Skeleton",
+      "uso": "Contadores carregando"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "PackageX",
+      "svg": "package-x",
+      "uso": "Devolução a fornecedores"
+    },
+    {
+      "lucide": "Undo2",
+      "svg": "undo-2",
+      "uso": "Devolução de clientes"
+    },
+    {
+      "lucide": "CalendarClock",
+      "svg": "calendar-clock",
+      "uso": "Agendamento de recebimento"
+    },
+    {
+      "lucide": "Users",
+      "svg": "users",
+      "uso": "Gestão de pessoas"
+    },
+    {
+      "lucide": "Snowflake",
+      "svg": "snowflake",
+      "uso": "Embalagens · Isopor"
+    },
+    {
+      "lucide": "Package",
+      "svg": "package",
+      "uso": "Embalagens · Caixa"
+    },
+    {
+      "lucide": "Tag",
+      "svg": "tag",
+      "uso": "Embalagens · Fita/Etiqueta"
+    },
+    {
+      "lucide": "ShieldCheck",
+      "svg": "shield-check",
+      "uso": "Usuários e permissões"
+    },
+    {
+      "lucide": "LogOut",
+      "svg": "log-out",
+      "uso": "Sair"
+    },
+    {
+      "lucide": "CircleDot",
+      "svg": "circle-dot",
+      "uso": "Indicador de dados locais/online"
+    }
+  ],
+  "copy": {
+    "titulo": "Portal da Logística",
+    "subtitulo": "Escolha o controle para começar.",
+    "ctas": [
+      "Usuários e permissões",
+      "Sair"
+    ],
+    "campos": [
+      [
+        "Card NFD",
+        "Devolução a fornecedores — Do registro da NFO à coleta."
+      ],
+      [
+        "Card Clientes",
+        "Devolução de clientes — Do recebimento ao crédito."
+      ],
+      [
+        "Card Isopor",
+        "Caixas de isopor e baterias: estoque, entradas, saídas por região e picking."
+      ]
+    ],
+    "vazio": "Seu usuário ainda não tem nenhum módulo liberado. Fale com o responsável pelo acesso master."
+  },
+  "microInteracoes": [
+    "Hover no card: sobe 2px e reforça a sombra (180ms).",
+    "Card focado por teclado mostra outline laranja; Enter abre.",
+    "Contadores aparecem com fade após carregar."
+  ],
+  "qa": {
+    "especificos": [
+      "Operador com 2 módulos vê exatamente 2 cards.",
+      "Nome renomeado de embalagem aparece no card.",
+      "Botão Usuários e permissões só para master.",
+      "Sair invalida a sessão no servidor."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Reconhecer em vez de lembrar",
+        "aplicacao": "Cada card tem ícone, nome e descrição do que faz."
+      },
+      {
+        "heuristica": "Controle e liberdade",
+        "aplicacao": "Sair e trocar de controle sempre visíveis."
+      },
+      {
+        "heuristica": "Consistência",
+        "aplicacao": "Mesma ordem dos módulos na Home e no menu."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

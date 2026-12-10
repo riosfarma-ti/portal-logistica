@@ -1,0 +1,354 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "nfd-ocorrencias",
+  "modulo": "nfd",
+  "moduloNome": "Devolução a fornecedores (NFD)",
+  "rota": "/nfd/ocorrencias",
+  "acesso": "Usuário com módulo NFD ou master",
+  "navegacao": "☷ Acompanhamento de NFD",
+  "prd": {
+    "titulo": "Acompanhamento de NFD",
+    "eyebrow": "RASTREABILIDADE",
+    "descricao": "Consulte, filtre e atualize cada devolução a fornecedores.",
+    "objetivo": "Localizar qualquer ocorrência, ver o histórico completo e atualizar status rapidamente.",
+    "problema": "Com mais de mil ocorrências, achar uma NFD e saber em que pé está exigia procurar na planilha.",
+    "usuarios": [
+      "Analista de devoluções",
+      "Compras",
+      "Fiscal"
+    ],
+    "requisitos": [
+      "FilterBar: Pesquisar (NFO, CTE, NFD, fornecedor ou transportadora), Motivo, Status, Fornecedor, De, Até, Limpar filtros.",
+      "Ordenação: Mais recentes primeiro / Mais antigas primeiro.",
+      "Tabela com NFO, Fornecedor, Motivo, Status (badge), Início, NFD, Coleta, Valor e ações Detalhes, Status, Editar, Excluir.",
+      "Paginação incremental: \"Mostrar mais N (restam X)\" de 100 em 100.",
+      "Dialog \"Detalhes da ocorrência\": todos os campos + HistoryTimeline.",
+      "Dialog \"Alterar status\": select do novo status + observação; grava histórico.",
+      "Filtros refletidos na URL para compartilhar a busca."
+    ],
+    "regras": [
+      "Busca ignora acentos e maiúsculas.",
+      "Filtro De/Até usa openedAt.",
+      "Excluir pede confirmação e é permitido apenas a master (operador vê o botão desabilitado com tooltip)."
+    ],
+    "metricas": [
+      "Tempo para localizar uma NFD < 10 s.",
+      "Atualização de status em 2 cliques."
+    ]
+  },
+  "dados": {
+    "models": [
+      "NfdOccurrence",
+      "NfdReason",
+      "NfdStatus",
+      "NfdHistory"
+    ],
+    "prisma": "model NfdReason {\n  id          String          @id @default(cuid())\n  nome        String          @unique @db.VarChar(60)\n  ordem       Int             @default(0)\n  occurrences NfdOccurrence[]\n}\n\nmodel NfdStatus {\n  id          String          @id @default(cuid())\n  nome        String          @unique @db.VarChar(60)\n  final       Boolean         @default(false) // \"Conclui a NFD\"\n  ordem       Int             @default(0)     // ordem 0 = status inicial\n  occurrences NfdOccurrence[]\n}\n\nmodel NfdOccurrence {\n  id          String       @id @default(cuid())\n  nfo         String       @db.VarChar(120) // várias NFO separadas por \"/\"\n  fornecedor  String       @db.VarChar(120) // campo \"lab\" no protótipo\n  reasonId    String\n  reason      NfdReason    @relation(fields: [reasonId], references: [id])\n  statusId    String\n  status      NfdStatus    @relation(fields: [statusId], references: [id])\n  openedAt    DateTime     @db.Date\n  cte         String?      @db.VarChar(60)\n  carrier     String?      @db.VarChar(120)\n  nfd         String?      @db.VarChar(60)\n  nfdIssuedAt DateTime?    @db.Date\n  collectedAt DateTime?    @db.Date\n  nfdValue    Decimal?     @db.Decimal(14, 2)\n  returnValue Decimal?     @db.Decimal(14, 2)\n  createdAt   DateTime     @default(now())\n  updatedAt   DateTime     @updatedAt\n  history     NfdHistory[]\n\n  @@index([statusId])\n  @@index([reasonId])\n  @@index([openedAt])\n  @@index([fornecedor])\n}\n\nmodel NfdHistory {\n  id           String        @id @default(cuid())\n  occurrenceId String\n  occurrence   NfdOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)\n  at           DateTime      @default(now())\n  type         String        @db.VarChar(40) // Criação | Status | Edição | Importação\n  message      String\n  userName     String?\n\n  @@index([occurrenceId, at])\n}",
+    "operacoes": [
+      "prisma.nfdOccurrence.findMany({ where: filtros, orderBy: { openedAt }, take: 100, skip })",
+      "prisma.nfdOccurrence.update({ data: { statusId, history: { create: { type: \"Status\" } } } })",
+      "prisma.nfdOccurrence.delete (master)"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/nfd/ocorrencias\"] --> B[\"Aplicar filtros e busca\"]\n  B --> C[\"Tabela paginada\"]\n  C --> D[\"Detalhes\"] --> E[\"Dialog com campos e histórico\"]\n  C --> F[\"Status\"] --> G[\"Dialog Alterar status\"] --> H[\"Salvar + histórico\"] --> C\n  C --> I[\"Editar\"] --> J[\"/nfd/id/editar\"]\n  C --> K[\"Excluir\"] --> L{\"Master?\"}\n  L -->|\"Não\"| M[\"Botão desabilitado\"]\n  L -->|\"Sim\"| N[\"Confirmar exclusão\"] --> C\n  C --> O[\"Mostrar mais 100\"] --> C"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "typography.table",
+        "valor": "size: 12px"
+      },
+      {
+        "token": "typography.table-head",
+        "valor": "size: 10px, weight: 700, letterSpacing: 0.5px, transform: uppercase"
+      },
+      {
+        "token": "color.neutral.table-head",
+        "valor": "#faf6f2"
+      },
+      {
+        "token": "color.feedback.warning-bg",
+        "valor": "#fff0df"
+      },
+      {
+        "token": "color.feedback.success-bg",
+        "valor": "#e4f4ef"
+      },
+      {
+        "token": "radius.dialog",
+        "valor": "16px"
+      },
+      {
+        "token": "shadow.dialog",
+        "valor": "0 20px 80px #2a160550"
+      },
+      {
+        "token": "color.neutral.overlay",
+        "valor": "#2a180a88"
+      }
+    ]
+  },
+  "layout": [
+    "FilterBar em grade 2fr + 5 colunas + botão.",
+    "Panel \"Ocorrências\" com select de ordenação no panel-head.",
+    "Tabela com rolagem horizontal em telas < 1100px; ações sempre na última coluna."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell com o menu do módulo NFD"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts de sucesso e erro"
+    },
+    {
+      "nome": "Input (search)",
+      "uso": "Pesquisar"
+    },
+    {
+      "nome": "Select",
+      "uso": "Motivo, Status, Fornecedor, Ordenação"
+    },
+    {
+      "nome": "DateField",
+      "uso": "De / Até"
+    },
+    {
+      "nome": "DataTable",
+      "uso": "Ocorrências"
+    },
+    {
+      "nome": "Badge",
+      "uso": "Status (StatusBadge)"
+    },
+    {
+      "nome": "Dialog",
+      "uso": "Detalhes da ocorrência, Alterar status"
+    },
+    {
+      "nome": "ScrollArea",
+      "uso": "HistoryTimeline"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Excluir"
+    },
+    {
+      "nome": "Tooltip",
+      "uso": "Ação não permitida"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Dashboard"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Nova Ocorrência"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Acompanhamento de NFD"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Gráficos e Indicadores"
+    },
+    {
+      "lucide": "Settings2",
+      "svg": "settings-2",
+      "uso": "Menu · Motivos e Status"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "Search",
+      "svg": "search",
+      "uso": "Pesquisar"
+    },
+    {
+      "lucide": "FilterX",
+      "svg": "filter-x",
+      "uso": "Limpar filtros"
+    },
+    {
+      "lucide": "Eye",
+      "svg": "eye",
+      "uso": "Detalhes"
+    },
+    {
+      "lucide": "RefreshCw",
+      "svg": "refresh-cw",
+      "uso": "Alterar status"
+    },
+    {
+      "lucide": "Pencil",
+      "svg": "pencil",
+      "uso": "Editar"
+    },
+    {
+      "lucide": "Trash2",
+      "svg": "trash-2",
+      "uso": "Excluir"
+    },
+    {
+      "lucide": "History",
+      "svg": "history",
+      "uso": "Histórico"
+    },
+    {
+      "lucide": "X",
+      "svg": "x",
+      "uso": "Fechar dialog"
+    }
+  ],
+  "copy": {
+    "titulo": "Acompanhamento de NFD",
+    "subtitulo": "Consulte, filtre e atualize cada devolução a fornecedores.",
+    "ctas": [
+      "+ Nova ocorrência",
+      "Limpar filtros",
+      "Mostrar mais {n} (restam {x})",
+      "Salvar status"
+    ],
+    "campos": [
+      [
+        "Pesquisar",
+        "placeholder \"NFO, CTE, NFD, fornecedor ou transportadora\""
+      ],
+      [
+        "Selects",
+        "\"Todos os motivos\", \"Todos os status\", \"Todos os fornecedores\""
+      ],
+      [
+        "Dialog",
+        "título \"Detalhes da ocorrência\""
+      ]
+    ],
+    "vazio": "Nenhuma ocorrência encontrada com esses filtros. Limpe os filtros ou ajuste o período.",
+    "sucesso": [
+      "Status alterado para {status}.",
+      "Ocorrência excluída."
+    ],
+    "confirmacoes": [
+      "Excluir a ocorrência da NFO {nfo}? O histórico também será apagado. Esta ação não pode ser desfeita."
+    ]
+  },
+  "microInteracoes": [
+    "Busca com debounce de 250ms e contador \"N ocorrências\".",
+    "Linha clicável abre Detalhes; botões da linha não propagam o clique.",
+    "Após alterar status, o badge troca com transição de cor e a linha pisca.",
+    "Esc fecha dialogs."
+  ],
+  "qa": {
+    "especificos": [
+      "Busca \"hypera\" encontra \"HYPERA\".",
+      "Filtros persistem ao voltar de Editar.",
+      "Histórico mostra data/hora, tipo, mensagem e usuário.",
+      "Paginação não duplica linhas.",
+      "Operador não consegue excluir via API."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Controle e liberdade",
+        "aplicacao": "Limpar filtros em um clique; Esc fecha dialogs."
+      },
+      {
+        "heuristica": "Visibilidade do status",
+        "aplicacao": "Badge colorido e contador de resultados."
+      },
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Exclusão restrita e confirmada."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

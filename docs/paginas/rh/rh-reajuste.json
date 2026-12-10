@@ -1,0 +1,325 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "rh-reajuste",
+  "modulo": "rh",
+  "moduloNome": "Gestão de pessoas",
+  "rota": "/pessoas/reajuste",
+  "acesso": "Usuário com módulo RH ou master",
+  "navegacao": "％ Reajuste anual",
+  "prd": {
+    "titulo": "Reajuste anual",
+    "eyebrow": "REAJUSTE ANUAL",
+    "descricao": "O piso salarial é o que o sindicato estabelece. No reajuste, quem ganha o piso passa para o novo piso, e quem ganha acima do piso recebe a porcentagem. Confira a prévia antes de aplicar.",
+    "objetivo": "Aplicar o reajuste anual da convenção coletiva com prévia e histórico reversível.",
+    "problema": "Reajuste manual pessoa a pessoa gerava erros e salários abaixo do piso.",
+    "usuarios": [
+      "RH",
+      "Master"
+    ],
+    "requisitos": [
+      "Passo 1 \"Piso salarial atual (sindicato)\": Piso atual (R$), Salvar piso.",
+      "Passo 2 \"Novo reajuste\": Vigência*, Novo piso (R$)*, Reajuste acima do piso (%)*, Observação; prévia ao vivo com métricas Recebem o piso, Acima do piso, Folha mensal antes, Folha mensal depois e tabelas de funções e pessoas (de → para); Aplicar reajuste.",
+      "Passo 3 \"Histórico de reajustes\": Vigência, Piso (de → para), Acima do piso (%), Funções, Individuais, Folha, Observação, Ações (Detalhes, Desfazer o último)."
+    ],
+    "regras": [
+      "Quem ganha o piso → novo piso.",
+      "Salário da função e individual acima do piso → × (1 + %).",
+      "Ninguém fica abaixo do novo piso (aplica max).",
+      "Aplicar grava SalaryAdjustment com itens de/para e atualiza Role.salario, Employee.salario e RhSettings.piso em uma transação.",
+      "Só o último reajuste pode ser desfeito.",
+      "Salários são dados sensíveis (LGPD): ocultos por padrão (blur) e só exibidos ao marcar \"Mostrar salários\"; nunca entram em logs."
+    ],
+    "metricas": [
+      "Zero salários abaixo do piso após o reajuste."
+    ]
+  },
+  "dados": {
+    "models": [
+      "RhSettings",
+      "Role",
+      "Employee",
+      "SalaryAdjustment",
+      "SalaryAdjustmentItem"
+    ],
+    "prisma": "model RhSettings {\n  id   Int      @id @default(1)\n  piso Decimal? @db.Decimal(12, 2) // piso salarial do sindicato\n}\n\nmodel Role {\n  id        String     @id @default(cuid())\n  nome      String     @unique @db.VarChar(80)\n  salario   Decimal?   @db.Decimal(12, 2) // vazio = piso\n  niveis    Int        @default(0)        // quantidade de avaliações de nível\n  employees Employee[]\n}\n\nmodel Employee {\n  id                 String              @id @default(cuid())\n  nome               String              @db.VarChar(120)\n  roleId             String\n  role               Role                @relation(fields: [roleId], references: [id])\n  salario            Decimal?            @db.Decimal(12, 2) // individual; vazio = da função\n  admissao           DateTime            @db.Date\n  nascimento         DateTime            @db.Date\n  mesFerias          Int?                // 1..12\n  prorrogacaoDias    Int?                // 1..60 (experiência total até 90 dias)\n  aquisitivoInicio   DateTime?           @db.Date\n  sectorId           String?\n  sector             Sector?             @relation(\"EmployeeSector\", fields: [sectorId], references: [id])\n  ocupacao           String?             @db.VarChar(80)\n  superiorId         String?\n  superior           Employee?           @relation(\"Superior\", fields: [superiorId], references: [id])\n  subordinados       Employee[]          @relation(\"Superior\")\n  lotObs             String?             @db.VarChar(120)\n  ativo              Boolean             @default(true)\n  desligamento       DateTime?           @db.Date\n  importado          Boolean             @default(false)\n  createdAt          DateTime            @default(now())\n  updatedAt          DateTime            @updatedAt\n  avaliacoes         LevelEvaluation[]\n  ferias             Vacation[]\n  jornada            WorkdayOccurrence[]\n  liderDe            Sector[]            @relation(\"SectorLeader\")\n  setoresSubordinados Sector[]           @relation(\"SectorReportsTo\")\n\n  @@index([ativo])\n}\n\nmodel SalaryAdjustment {\n  id          String                 @id @default(cuid())\n  vigencia    DateTime               @db.Date\n  pisoDe      Decimal                @db.Decimal(12, 2)\n  pisoPara    Decimal                @db.Decimal(12, 2)\n  pct         Decimal                @db.Decimal(6, 3)\n  obs         String?                @db.VarChar(160)\n  folhaAntes  Decimal                @db.Decimal(14, 2)\n  folhaDepois Decimal                @db.Decimal(14, 2)\n  createdAt   DateTime               @default(now())\n  itens       SalaryAdjustmentItem[]\n}\n\nenum AdjustmentTarget {\n  FUNCAO\n  PESSOA\n}\n\nmodel SalaryAdjustmentItem {\n  id           String           @id @default(cuid())\n  adjustmentId String\n  adjustment   SalaryAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Cascade)\n  alvo         AdjustmentTarget\n  refId        String\n  nome         String\n  de           Decimal          @db.Decimal(12, 2)\n  para         Decimal          @db.Decimal(12, 2)\n}",
+    "operacoes": [
+      "cálculo da prévia no servidor (server action sem gravação)",
+      "$transaction([salaryAdjustment.create({ itens }), role.update..., employee.update..., rhSettings.update])"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/pessoas/reajuste\"] --> B[\"Conferir piso atual\"]\n  B --> C[\"Informar vigência, novo piso e %\"]\n  C --> D[\"Prévia: quem muda e folha antes/depois\"]\n  D --> E{\"Confirmar aplicação?\"}\n  E -->|\"Não\"| C\n  E -->|\"Sim\"| F[\"Aplicar em transação\"] --> G[\"Histórico\"]\n  G --> H[\"Desfazer último\"] --> I[\"Confirmar\"] --> J[\"Restaurar valores de\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "typography.metric",
+        "valor": "size: 32px, lineHeight: 1.2, weight: 700, color: brand.primary"
+      },
+      {
+        "token": "color.feedback.success-fg",
+        "valor": "#096653"
+      },
+      {
+        "token": "color.feedback.danger-fg",
+        "valor": "#a62727"
+      },
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      }
+    ]
+  },
+  "layout": [
+    "Três StepPanels.",
+    "Prévia com MetricGrid de 4 (#rh-x-sum) e duas tabelas lado a lado (funções, pessoas)."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Gestão de Pessoas"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Form",
+      "uso": "Piso e reajuste"
+    },
+    {
+      "nome": "MoneyInput",
+      "uso": "Pisos"
+    },
+    {
+      "nome": "Input (decimal)",
+      "uso": "%"
+    },
+    {
+      "nome": "Card",
+      "uso": "Métricas da prévia"
+    },
+    {
+      "nome": "Table",
+      "uso": "Prévia e histórico"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Aplicar / desfazer"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Painel"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Colaboradores"
+    },
+    {
+      "lucide": "BriefcaseBusiness",
+      "svg": "briefcase-business",
+      "uso": "Menu · Funções"
+    },
+    {
+      "lucide": "Network",
+      "svg": "network",
+      "uso": "Menu · Organograma"
+    },
+    {
+      "lucide": "TableProperties",
+      "svg": "table-properties",
+      "uso": "Menu · Quadro de lotação"
+    },
+    {
+      "lucide": "Flag",
+      "svg": "flag",
+      "uso": "Menu · Lotações"
+    },
+    {
+      "lucide": "Cake",
+      "svg": "cake",
+      "uso": "Menu · Aniversariantes"
+    },
+    {
+      "lucide": "TreePalm",
+      "svg": "tree-palm",
+      "uso": "Menu · Controle de férias"
+    },
+    {
+      "lucide": "Clock",
+      "svg": "clock",
+      "uso": "Menu · Controle de jornada"
+    },
+    {
+      "lucide": "Percent",
+      "svg": "percent",
+      "uso": "Menu · Reajuste anual"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "Percent",
+      "svg": "percent",
+      "uso": "Reajuste"
+    },
+    {
+      "lucide": "TrendingUp",
+      "svg": "trending-up",
+      "uso": "Folha depois"
+    },
+    {
+      "lucide": "Undo2",
+      "svg": "undo-2",
+      "uso": "Desfazer"
+    },
+    {
+      "lucide": "History",
+      "svg": "history",
+      "uso": "Histórico"
+    }
+  ],
+  "copy": {
+    "titulo": "Reajuste anual",
+    "subtitulo": "O piso salarial é o que o sindicato estabelece. No reajuste, quem ganha o piso passa para o novo piso, e quem ganha acima do piso recebe a porcentagem. Confira a prévia antes de aplicar.",
+    "ctas": [
+      "Salvar piso",
+      "Aplicar reajuste",
+      "Desfazer"
+    ],
+    "campos": [
+      [
+        "Piso atual",
+        "dica \"Vale para todos que não têm salário da função nem individual acima do piso.\""
+      ],
+      [
+        "Novo piso",
+        "dica \"Valor definido pelo sindicato para quem ganha o piso.\""
+      ],
+      [
+        "Reajuste acima do piso (%)",
+        "dica \"Para salários da função e individuais acima do piso. Ninguém fica abaixo do novo piso.\""
+      ],
+      [
+        "Observação",
+        "placeholder \"Ex.: convenção coletiva 2027\""
+      ]
+    ],
+    "sucesso": [
+      "Reajuste aplicado. Novo piso: {valor}.",
+      "Reajuste desfeito."
+    ],
+    "confirmacoes": [
+      "Aplicar reajuste com vigência {data}? {n} funções e {m} pessoas serão alteradas. Folha: {antes} → {depois}."
+    ]
+  },
+  "microInteracoes": [
+    "Prévia recalcula com debounce de 300ms.",
+    "Valores que mudam aparecem com seta e cor verde."
+  ],
+  "qa": {
+    "especificos": [
+      "Ninguém abaixo do novo piso.",
+      "Transação: falha não deixa reajuste parcial.",
+      "Desfazer restaura exatamente os valores \"de\"."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Prévia obrigatória e confirmação."
+      },
+      {
+        "heuristica": "Controle e liberdade",
+        "aplicacao": "Desfazer o último reajuste."
+      },
+      {
+        "heuristica": "Visibilidade",
+        "aplicacao": "Impacto na folha antes de aplicar."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

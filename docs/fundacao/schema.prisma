@@ -1,0 +1,561 @@
+// =====================================================================
+// RIOSFARMA · Portal da Logística — Schema Prisma (fonte única)
+// Derivado do protótipo HTML (localStorage: riosfarma.*).
+// Cada página em docs/paginas/** inclui apenas os models que usa,
+// extraídos automaticamente deste arquivo.
+// =====================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------
+// ACESSO
+// ---------------------------------------------------------------------
+
+enum Perfil {
+  MASTER   // gerencia usuários e tem acesso total
+  OPERADOR // usa apenas os módulos liberados
+}
+
+enum Modulo {
+  NFD        // Devolução a fornecedores
+  CLI        // Devolução de clientes
+  AG         // Agendamento de recebimento
+  RH         // Gestão de pessoas
+  EMB_1      // Embalagens · slot 1 (padrão: Isopor)
+  EMB_2      // Embalagens · slot 2 (padrão: Caixa)
+  EMB_3      // Embalagens · slot 3 (padrão: Fita/Etiqueta)
+}
+
+model User {
+  id           String    @id @default(cuid())
+  nome         String    @db.VarChar(80)
+  login        String    @unique @db.VarChar(40) // ^[a-z0-9._-]{3,40}$
+  passwordHash String    // argon2id (o protótipo usa sha256 x500 + salt)
+  perfil       Perfil    @default(OPERADOR)
+  modulos      Modulo[]
+  ativo        Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  sessions     Session[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+// ---------------------------------------------------------------------
+// NFD · DEVOLUÇÃO A FORNECEDORES
+// ---------------------------------------------------------------------
+
+model NfdReason {
+  id          String          @id @default(cuid())
+  nome        String          @unique @db.VarChar(60)
+  ordem       Int             @default(0)
+  occurrences NfdOccurrence[]
+}
+
+model NfdStatus {
+  id          String          @id @default(cuid())
+  nome        String          @unique @db.VarChar(60)
+  final       Boolean         @default(false) // "Conclui a NFD"
+  ordem       Int             @default(0)     // ordem 0 = status inicial
+  occurrences NfdOccurrence[]
+}
+
+model NfdOccurrence {
+  id          String       @id @default(cuid())
+  nfo         String       @db.VarChar(120) // várias NFO separadas por "/"
+  fornecedor  String       @db.VarChar(120) // campo "lab" no protótipo
+  reasonId    String
+  reason      NfdReason    @relation(fields: [reasonId], references: [id])
+  statusId    String
+  status      NfdStatus    @relation(fields: [statusId], references: [id])
+  openedAt    DateTime     @db.Date
+  cte         String?      @db.VarChar(60)
+  carrier     String?      @db.VarChar(120)
+  nfd         String?      @db.VarChar(60)
+  nfdIssuedAt DateTime?    @db.Date
+  collectedAt DateTime?    @db.Date
+  nfdValue    Decimal?     @db.Decimal(14, 2)
+  returnValue Decimal?     @db.Decimal(14, 2)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  history     NfdHistory[]
+
+  @@index([statusId])
+  @@index([reasonId])
+  @@index([openedAt])
+  @@index([fornecedor])
+}
+
+model NfdHistory {
+  id           String        @id @default(cuid())
+  occurrenceId String
+  occurrence   NfdOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)
+  at           DateTime      @default(now())
+  type         String        @db.VarChar(40) // Criação | Status | Edição | Importação
+  message      String
+  userName     String?
+
+  @@index([occurrenceId, at])
+}
+
+// ---------------------------------------------------------------------
+// CLI · DEVOLUÇÃO DE CLIENTES
+// ---------------------------------------------------------------------
+
+model Customer {
+  cod         String      @id @db.VarChar(20)
+  razaoSocial String      @db.VarChar(160)
+  returns     CliReturn[]
+}
+
+model CliReason {
+  id      String      @id @default(cuid())
+  nome    String      @unique @db.VarChar(80)
+  ordem   Int         @default(0)
+  returns CliReturn[]
+}
+
+model CliStatus {
+  id      String      @id @default(cuid())
+  nome    String      @unique @db.VarChar(80)
+  final   Boolean     @default(false) // "Conclui a devolução"
+  ordem   Int         @default(0)
+  returns CliReturn[]
+}
+
+model CliReturnType {
+  id      String      @id @default(cuid())
+  nome    String      @unique @db.VarChar(80)
+  ordem   Int         @default(0)
+  returns CliReturn[]
+}
+
+model CliReturn {
+  id          String         @id @default(cuid())
+  openedAt    DateTime?      @db.Date // Início da ocorrência
+  customerCod String
+  customer    Customer       @relation(fields: [customerCod], references: [cod])
+  nf          String         @db.VarChar(40)
+  nfDate      DateTime?      @db.Date
+  nfIn        String?        @db.VarChar(40)
+  nfInDate    DateTime?      @db.Date
+  credit      String?        @db.VarChar(40)
+  creditValue Decimal?       @db.Decimal(14, 2)
+  reasonId    String
+  reason      CliReason      @relation(fields: [reasonId], references: [id])
+  seller      String?        @db.VarChar(80)
+  typeId      String?
+  type        CliReturnType? @relation(fields: [typeId], references: [id])
+  statusId    String
+  status      CliStatus      @relation(fields: [statusId], references: [id])
+  entryDate   DateTime?      @db.Date
+  carrier     String?        @db.VarChar(120)
+  obs         String?
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  history     CliHistory[]
+
+  @@index([customerCod])
+  @@index([statusId])
+  @@index([reasonId])
+  @@index([openedAt])
+}
+
+model CliHistory {
+  id       String    @id @default(cuid())
+  returnId String
+  ret      CliReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)
+  at       DateTime  @default(now())
+  type     String    @db.VarChar(40)
+  message  String
+  userName String?
+
+  @@index([returnId, at])
+}
+
+// Modelo do e-mail "Enviar ao fiscal" (riosfarma.cli.mail)
+model CliMailSettings {
+  id      Int    @id @default(1)
+  to      String // destinatários separados por ";"
+  subject String
+  body    String
+}
+
+enum GoodStatus {
+  PENDENTE // Pendente de entrega
+  ENTREGUE // Entregue
+}
+
+model SellerGood {
+  id           String     @id @default(cuid())
+  codigo       String     @db.VarChar(40)
+  descricao    String     @db.VarChar(160)
+  lote         String     @db.VarChar(40)
+  quantidade   Decimal    @db.Decimal(14, 3)
+  vendedor     String     @db.VarChar(80)
+  status       GoodStatus @default(PENDENTE)
+  registeredAt DateTime   @db.Date
+  deliveredAt  DateTime?  @db.Date
+  obs          String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([vendedor, status])
+}
+
+// ---------------------------------------------------------------------
+// EMB · CONTROLE DE EMBALAGENS (3 controles independentes)
+// ---------------------------------------------------------------------
+
+model EmbControl {
+  slot      Int           @id // 1 | 2 | 3  → Modulo.EMB_1..3
+  nome      String        @db.VarChar(40) // renomeável pelo master
+  products  EmbProduct[]
+  suppliers EmbSupplier[]
+  entries   EmbEntry[]
+  exits     EmbExit[]
+}
+
+model EmbProduct {
+  id        String        @id @default(cuid())
+  slot      Int
+  control   EmbControl    @relation(fields: [slot], references: [slot], onDelete: Cascade)
+  nome      String        @db.VarChar(80)
+  codigo    String?       @db.VarChar(40)
+  unidade   String        @default("UN") @db.VarChar(10)
+  minimo    Decimal       @default(0) @db.Decimal(14, 3) // estoque mínimo
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  entries   EmbEntry[]
+  exitItems EmbExitItem[]
+
+  @@unique([slot, nome])
+}
+
+model EmbSupplier {
+  id        String      @id @default(cuid())
+  slot      Int
+  control   EmbControl  @relation(fields: [slot], references: [slot], onDelete: Cascade)
+  empresa   String      @db.VarChar(120)
+  telefone  String?     @db.VarChar(30)
+  email     String?     @db.VarChar(120)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+  entries   EmbEntry[]
+
+  @@unique([slot, empresa])
+}
+
+// Entrada = compra (com fornecedor) ou ajuste de saldo (sem fornecedor; aceita negativo)
+model EmbEntry {
+  id          String       @id @default(cuid())
+  slot        Int
+  control     EmbControl   @relation(fields: [slot], references: [slot], onDelete: Cascade)
+  data        DateTime     @db.Date
+  responsavel String?      @db.VarChar(80)
+  productId   String
+  product     EmbProduct   @relation(fields: [productId], references: [id])
+  supplierId  String?
+  supplier    EmbSupplier? @relation(fields: [supplierId], references: [id])
+  quantidade  Decimal      @db.Decimal(14, 3)
+  custo       Decimal?     @db.Decimal(14, 2) // custo unitário
+  userName    String?
+  createdAt   DateTime     @default(now())
+
+  @@index([slot, data])
+}
+
+enum EmbExitTipo {
+  NORMAL
+  ISOPOR // baixa isopor + bateria na mesma saída
+}
+
+model EmbExit {
+  id          String        @id @default(cuid())
+  slot        Int
+  control     EmbControl    @relation(fields: [slot], references: [slot], onDelete: Cascade)
+  tipo        EmbExitTipo   @default(NORMAL)
+  data        DateTime      @db.Date
+  responsavel String?       @db.VarChar(80)
+  regiao      String?       @db.VarChar(60)
+  picking     String?       @db.VarChar(60)
+  userName    String?
+  createdAt   DateTime      @default(now())
+  itens       EmbExitItem[]
+
+  @@index([slot, data])
+}
+
+model EmbExitItem {
+  id         String     @id @default(cuid())
+  exitId     String
+  exit       EmbExit    @relation(fields: [exitId], references: [id], onDelete: Cascade)
+  productId  String
+  product    EmbProduct @relation(fields: [productId], references: [id])
+  quantidade Decimal    @db.Decimal(14, 3)
+}
+
+// ---------------------------------------------------------------------
+// AG · AGENDAMENTO DE RECEBIMENTO
+// ---------------------------------------------------------------------
+
+enum AgStatus {
+  AGUARDANDO_CHEGADA
+  EM_RECEBIMENTO
+  CONCLUIDO
+  REAGENDADO
+  NAO_COMPARECEU
+  CANCELADO
+  SEM_STATUS
+}
+
+model AgLab {
+  id        String       @id @default(cuid())
+  nome      String       @unique @db.VarChar(80)
+  cor       String       @db.VarChar(20) // nome da cor da paleta (ex.: "Azul claro")
+  schedules AgSchedule[]
+}
+
+model AgCarrier {
+  id        String       @id @default(cuid())
+  nome      String       @unique @db.VarChar(80)
+  cor       String       @db.VarChar(20)
+  schedules AgSchedule[]
+}
+
+model AgSchedule {
+  id           String         @id @default(cuid())
+  solicitacao  DateTime       @db.Date
+  agendamento  DateTime       // data + hora agendada
+  labId        String
+  lab          AgLab          @relation(fields: [labId], references: [id])
+  carrierId    String
+  carrier      AgCarrier      @relation(fields: [carrierId], references: [id])
+  totalNF      Int
+  totalVol     Decimal        @db.Decimal(12, 2)
+  pesoTotalKg  Decimal?       @db.Decimal(12, 3)
+  chegada      DateTime?
+  recebimento  DateTime?      // preenchido automaticamente ao concluir
+  motorista    String?        @db.VarChar(80)
+  placa        String?        @db.VarChar(10) // maiúsculas, ex. ABC 1D23
+  conhecimento String?        // CT-e, um por linha
+  status       AgStatus       @default(AGUARDANDO_CHEGADA)
+  userName     String?
+  importado    Boolean        @default(false)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+  nfs          AgInvoice[]
+  anexos       AgAttachment[]
+
+  @@index([agendamento])
+  @@index([status])
+}
+
+model AgInvoice {
+  id         String     @id @default(cuid())
+  scheduleId String
+  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  nf         String     @db.VarChar(40)
+  volumes    Decimal?   @db.Decimal(12, 2)
+  pesoKg     Decimal?   @db.Decimal(12, 3)
+}
+
+model AgAttachment {
+  id         String     @id @default(cuid())
+  scheduleId String
+  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  fileName   String
+  mimeType   String
+  sizeBytes  Int
+  storageKey String     // objeto no storage (S3/disco); o protótipo guarda base64
+  createdAt  DateTime   @default(now())
+}
+
+// ---------------------------------------------------------------------
+// RH · GESTÃO DE PESSOAS
+// ---------------------------------------------------------------------
+
+model RhSettings {
+  id   Int      @id @default(1)
+  piso Decimal? @db.Decimal(12, 2) // piso salarial do sindicato
+}
+
+model Role {
+  id        String     @id @default(cuid())
+  nome      String     @unique @db.VarChar(80)
+  salario   Decimal?   @db.Decimal(12, 2) // vazio = piso
+  niveis    Int        @default(0)        // quantidade de avaliações de nível
+  employees Employee[]
+}
+
+model Sector {
+  id          String       @id @default(cuid())
+  nome        String       @unique @db.VarChar(80)
+  ordem       Int          @default(0)
+  liderId     String?
+  lider       Employee?    @relation("SectorLeader", fields: [liderId], references: [id])
+  respondeAId String?      // colaborador a quem o setor responde
+  respondeA   Employee?    @relation("SectorReportsTo", fields: [respondeAId], references: [id])
+  postos      SectorPost[]
+  members     Employee[]   @relation("EmployeeSector")
+}
+
+model SectorPost {
+  id         String @id @default(cuid())
+  sectorId   String
+  sector     Sector @relation(fields: [sectorId], references: [id], onDelete: Cascade)
+  ocupacao   String @db.VarChar(80)
+  quantidade Int    @default(1) // postos previstos
+
+  @@unique([sectorId, ocupacao])
+}
+
+model Employee {
+  id                 String              @id @default(cuid())
+  nome               String              @db.VarChar(120)
+  roleId             String
+  role               Role                @relation(fields: [roleId], references: [id])
+  salario            Decimal?            @db.Decimal(12, 2) // individual; vazio = da função
+  admissao           DateTime            @db.Date
+  nascimento         DateTime            @db.Date
+  mesFerias          Int?                // 1..12
+  prorrogacaoDias    Int?                // 1..60 (experiência total até 90 dias)
+  aquisitivoInicio   DateTime?           @db.Date
+  sectorId           String?
+  sector             Sector?             @relation("EmployeeSector", fields: [sectorId], references: [id])
+  ocupacao           String?             @db.VarChar(80)
+  superiorId         String?
+  superior           Employee?           @relation("Superior", fields: [superiorId], references: [id])
+  subordinados       Employee[]          @relation("Superior")
+  lotObs             String?             @db.VarChar(120)
+  ativo              Boolean             @default(true)
+  desligamento       DateTime?           @db.Date
+  importado          Boolean             @default(false)
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+  avaliacoes         LevelEvaluation[]
+  ferias             Vacation[]
+  jornada            WorkdayOccurrence[]
+  liderDe            Sector[]            @relation("SectorLeader")
+  setoresSubordinados Sector[]           @relation("SectorReportsTo")
+
+  @@index([ativo])
+}
+
+enum EvalResult {
+  APROVADO
+  REPROVADO
+}
+
+model LevelEvaluation {
+  id         String     @id @default(cuid())
+  employeeId String
+  employee   Employee   @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  data       DateTime   @db.Date
+  resultado  EvalResult
+  obs        String?    @db.VarChar(160)
+
+  @@index([employeeId, data])
+}
+
+model Vacation {
+  id              String   @id @default(cuid())
+  employeeId      String
+  employee        Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  periodoInicio   DateTime @db.Date // início do período aquisitivo
+  inicio          DateTime @db.Date
+  dias            Int      // 1..30
+  abono           Int      @default(0) // 0..10 dias vendidos
+  obs             String?  @db.VarChar(160)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([employeeId, periodoInicio])
+}
+
+enum JornadaCategoria {
+  MED // médica
+  AUS // ausência
+  HOR // horas
+  FOL // folga
+  LEG // legal
+  OK  // abono
+}
+
+enum JornadaUnidade {
+  DIAS
+  HORAS
+}
+
+model WorkdayOccurrenceType {
+  nome       String              @id @db.VarChar(40) // ATESTADO, FALTA, ...
+  categoria  JornadaCategoria
+  unidade    JornadaUnidade
+  diasPadrao Decimal             @db.Decimal(4, 1)
+  exigeCid   Boolean             @default(false)
+  occurrences WorkdayOccurrence[]
+}
+
+model WorkdayOccurrence {
+  id         String                @id @default(cuid())
+  employeeId String
+  employee   Employee              @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  setor      String?               @db.VarChar(80) // snapshot do setor no lançamento
+  tipoNome   String
+  tipo       WorkdayOccurrenceType @relation(fields: [tipoNome], references: [nome])
+  inicio     DateTime              @db.Date
+  dias       Decimal               @default(0) @db.Decimal(5, 1)
+  retorno    DateTime?             @db.Date
+  cid        String?               @db.VarChar(10)
+  obs        String?               @db.VarChar(160)
+  userName   String?
+  createdAt  DateTime              @default(now())
+  updatedAt  DateTime              @updatedAt
+
+  @@index([inicio])
+  @@index([employeeId])
+}
+
+model SalaryAdjustment {
+  id          String                 @id @default(cuid())
+  vigencia    DateTime               @db.Date
+  pisoDe      Decimal                @db.Decimal(12, 2)
+  pisoPara    Decimal                @db.Decimal(12, 2)
+  pct         Decimal                @db.Decimal(6, 3)
+  obs         String?                @db.VarChar(160)
+  folhaAntes  Decimal                @db.Decimal(14, 2)
+  folhaDepois Decimal                @db.Decimal(14, 2)
+  createdAt   DateTime               @default(now())
+  itens       SalaryAdjustmentItem[]
+}
+
+enum AdjustmentTarget {
+  FUNCAO
+  PESSOA
+}
+
+model SalaryAdjustmentItem {
+  id           String           @id @default(cuid())
+  adjustmentId String
+  adjustment   SalaryAdjustment @relation(fields: [adjustmentId], references: [id], onDelete: Cascade)
+  alvo         AdjustmentTarget
+  refId        String
+  nome         String
+  de           Decimal          @db.Decimal(12, 2)
+  para         Decimal          @db.Decimal(12, 2)
+}

@@ -1,0 +1,257 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "auth-setup",
+  "modulo": "acesso",
+  "moduloNome": "Acesso e navegação",
+  "rota": "/setup",
+  "acesso": "Público, somente quando não existe nenhum usuário",
+  "navegacao": null,
+  "prd": {
+    "titulo": "Primeiro acesso",
+    "eyebrow": "—",
+    "descricao": "Crie o usuário master. Ele poderá cadastrar e gerenciar os demais usuários.",
+    "objetivo": "Inicializar o sistema criando o primeiro usuário com perfil MASTER e acesso a todos os módulos.",
+    "problema": "Sem um administrador inicial ninguém consegue liberar módulos para a equipe.",
+    "usuarios": [
+      "Responsável pela logística que instala o portal pela primeira vez."
+    ],
+    "requisitos": [
+      "Exibir a tela somente se `User.count() === 0`; caso contrário redirecionar para `/login`.",
+      "Campos: Nome completo, Usuário, Senha, Confirmar senha, checkbox \"Mostrar senha\".",
+      "Criar o usuário com perfil MASTER, todos os módulos e ativo, e já abrir a sessão.",
+      "Após criar, ir para a Home (`/`)."
+    ],
+    "regras": [
+      "Usuário: 3 a 40 caracteres, apenas `a-z 0-9 . _ -`, convertido para minúsculas.",
+      "Senha: mínimo 6 caracteres; confirmação deve ser idêntica.",
+      "Hash de senha com argon2id no servidor (nunca trafegar ou guardar a senha pura).",
+      "Operação idempotente: se dois navegadores enviarem ao mesmo tempo, só o primeiro cria (transação com verificação de contagem)."
+    ],
+    "naoObjetivos": [
+      "Recuperação de senha por e-mail."
+    ],
+    "metricas": [
+      "Setup concluído em menos de 1 minuto.",
+      "Zero sistemas sem master ativo."
+    ]
+  },
+  "dados": {
+    "models": [
+      "User",
+      "Session"
+    ],
+    "prisma": "enum Perfil {\n  MASTER   // gerencia usuários e tem acesso total\n  OPERADOR // usa apenas os módulos liberados\n}\n\nenum Modulo {\n  NFD        // Devolução a fornecedores\n  CLI        // Devolução de clientes\n  AG         // Agendamento de recebimento\n  RH         // Gestão de pessoas\n  EMB_1      // Embalagens · slot 1 (padrão: Isopor)\n  EMB_2      // Embalagens · slot 2 (padrão: Caixa)\n  EMB_3      // Embalagens · slot 3 (padrão: Fita/Etiqueta)\n}\n\nmodel User {\n  id           String    @id @default(cuid())\n  nome         String    @db.VarChar(80)\n  login        String    @unique @db.VarChar(40) // ^[a-z0-9._-]{3,40}$\n  passwordHash String    // argon2id (o protótipo usa sha256 x500 + salt)\n  perfil       Perfil    @default(OPERADOR)\n  modulos      Modulo[]\n  ativo        Boolean   @default(true)\n  createdAt    DateTime  @default(now())\n  updatedAt    DateTime  @updatedAt\n  sessions     Session[]\n}\n\nmodel Session {\n  id        String   @id @default(cuid())\n  userId    String\n  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)\n  expiresAt DateTime\n  createdAt DateTime @default(now())\n\n  @@index([userId])\n}",
+    "operacoes": [
+      "prisma.user.count()",
+      "prisma.user.create({ data: { nome, login, passwordHash, perfil: \"MASTER\", modulos: [todos] } })",
+      "prisma.session.create(...)"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"Abrir o portal\"] --> B{\"Existe algum usuário?\"}\n  B -->|\"Sim\"| L[\"Redirecionar para /login\"]\n  B -->|\"Não\"| C[\"Tela Primeiro acesso\"]\n  C --> D[\"Preencher nome, usuário, senha e confirmação\"]\n  D --> E{\"Validação ok?\"}\n  E -->|\"Não\"| F[\"Mensagem no campo e no alerta do card\"] --> D\n  E -->|\"Sim\"| G[\"Criar usuário MASTER com todos os módulos\"]\n  G --> H[\"Abrir sessão\"] --> I[\"Home: escolher controle\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "radius.auth",
+        "valor": "18px"
+      },
+      {
+        "token": "shadow.auth",
+        "valor": "0 24px 70px #00000044"
+      },
+      {
+        "token": "color.feedback.danger-fg",
+        "valor": "#a62727"
+      },
+      {
+        "token": "typography.label",
+        "valor": "size: 12px, weight: 600"
+      }
+    ]
+  },
+  "layout": [
+    "Tela cheia com gradiente 135° de #f58220 para #d9620a; card branco centralizado com largura min(420px, 100%), padding 34px 32px.",
+    "Logo de 200px no topo do card, centralizado.",
+    "Form em grade de 1 coluna com gap 14px; botão primário de largura total."
+  ],
+  "componentes": [
+    {
+      "nome": "Card",
+      "uso": "Card de autenticação"
+    },
+    {
+      "nome": "Form + Input + Label",
+      "uso": "Campos do master"
+    },
+    {
+      "nome": "Checkbox",
+      "uso": "Mostrar senha (alterna type dos dois campos)"
+    },
+    {
+      "nome": "Button",
+      "uso": "Criar acesso master (primário, largura total)"
+    },
+    {
+      "nome": "Alert",
+      "uso": "Mensagem de erro role=\"alert\""
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "ShieldCheck",
+      "svg": "shield-check",
+      "uso": "Selo do perfil master no título"
+    },
+    {
+      "lucide": "Eye",
+      "svg": "eye",
+      "uso": "Mostrar senha"
+    },
+    {
+      "lucide": "EyeOff",
+      "svg": "eye-off",
+      "uso": "Ocultar senha"
+    },
+    {
+      "lucide": "CircleAlert",
+      "svg": "circle-alert",
+      "uso": "Erro de validação"
+    }
+  ],
+  "copy": {
+    "titulo": "Primeiro acesso",
+    "subtitulo": "Crie o usuário **master**. Ele poderá cadastrar e gerenciar os demais usuários.",
+    "ctas": [
+      "Criar acesso master"
+    ],
+    "campos": [
+      [
+        "Usuário",
+        "placeholder \"ex.: ismael\""
+      ],
+      [
+        "Senha",
+        "mínimo 6 caracteres"
+      ]
+    ],
+    "sucesso": [
+      "Acesso master criado. Bem-vindo(a), {nome}!"
+    ],
+    "erros": [
+      "As senhas não conferem.",
+      "Use de 3 a 40 caracteres: letras, números, ponto, hífen ou sublinhado.",
+      "A senha precisa de pelo menos 6 caracteres."
+    ]
+  },
+  "microInteracoes": [
+    "Foco automático no campo Nome ao abrir.",
+    "Mostrar senha alterna os dois campos ao mesmo tempo.",
+    "Botão mostra spinner e fica desabilitado durante o envio.",
+    "Enter no último campo envia o formulário."
+  ],
+  "qa": {
+    "especificos": [
+      "Com usuários existentes, /setup redireciona para /login.",
+      "Senhas diferentes bloqueiam o envio e focam a confirmação.",
+      "Usuário com maiúsculas é salvo em minúsculas.",
+      "Hash gravado é argon2id; senha não aparece em logs."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Confirmação de senha e regras do usuário exibidas antes do envio."
+      },
+      {
+        "heuristica": "Visibilidade do status",
+        "aplicacao": "Spinner e toast ao concluir."
+      },
+      {
+        "heuristica": "Ajuda e documentação",
+        "aplicacao": "Subtítulo explica o papel do master."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "riosfarma/pagina.schema.json",
+  "title": "Documentação de página · RIOSFARMA Portal da Logística",
+  "type": "object",
+  "required": ["id", "modulo", "rota", "prd", "dados", "fluxoUX", "designTokens", "componentes", "icones", "copy", "microInteracoes", "qa"],
+  "properties": {
+    "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+    "modulo": { "enum": ["acesso", "admin", "nfd", "cli", "emb", "ag", "rh"] },
+    "moduloNome": { "type": "string" },
+    "rota": { "type": "string" },
+    "acesso": { "type": "string" },
+    "navegacao": { "type": ["string", "null"] },
+    "prd": {
+      "type": "object",
+      "required": ["titulo", "objetivo", "problema", "usuarios", "requisitos", "regras", "metricas"],
+      "properties": {
+        "titulo": { "type": "string" },
+        "eyebrow": { "type": "string" },
+        "descricao": { "type": "string" },
+        "objetivo": { "type": "string" },
+        "problema": { "type": "string" },
+        "usuarios": { "type": "array", "items": { "type": "string" } },
+        "requisitos": { "type": "array", "items": { "type": "string" }, "description": "RF-01..n, na ordem" },
+        "regras": { "type": "array", "items": { "type": "string" }, "description": "RN-01..n, na ordem" },
+        "naoObjetivos": { "type": "array", "items": { "type": "string" } },
+        "metricas": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "dados": {
+      "type": "object",
+      "required": ["models", "prisma"],
+      "properties": {
+        "models": { "type": "array", "items": { "type": "string" } },
+        "prisma": { "type": "string", "description": "Recorte do schema.prisma (models + enums usados)" },
+        "operacoes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "fluxoUX": { "type": "object", "required": ["mermaid"], "properties": { "mermaid": { "type": "string" } } },
+    "designTokens": {
+      "type": "object",
+      "properties": {
+        "globais": { "$ref": "#/$defs/tokenList" },
+        "pagina": { "$ref": "#/$defs/tokenList" }
+      }
+    },
+    "layout": { "type": "array", "items": { "type": "string" } },
+    "componentes": { "type": "array", "items": { "type": "object", "required": ["nome", "uso"], "properties": { "nome": { "type": "string" }, "uso": { "type": "string" } } } },
+    "icones": { "type": "array", "items": { "type": "object", "required": ["lucide", "svg", "uso"], "properties": { "lucide": { "type": "string" }, "svg": { "type": "string" }, "uso": { "type": "string" } } } },
+    "copy": {
+      "type": "object",
+      "properties": {
+        "titulo": { "type": "string" },
+        "subtitulo": { "type": "string" },
+        "ctas": { "type": "array", "items": { "type": "string" } },
+        "campos": { "type": "array", "items": { "type": "array", "prefixItems": [{ "type": "string" }, { "type": "string" }] } },
+        "vazio": { "type": "string" },
+        "sucesso": { "type": "array", "items": { "type": "string" } },
+        "erros": { "type": "array", "items": { "type": "string" } },
+        "confirmacoes": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "microInteracoes": { "type": "array", "items": { "type": "string" } },
+    "qa": {
+      "type": "object",
+      "properties": {
+        "especificos": { "type": "array", "items": { "type": "string" } },
+        "heuristicas": { "type": "array", "items": { "type": "object", "properties": { "heuristica": { "type": "string" }, "aplicacao": { "type": "string" } } } },
+        "base": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  },
+  "$defs": {
+    "tokenList": { "type": "array", "items": { "type": "object", "required": ["token", "valor"], "properties": { "token": { "type": "string" }, "valor": { "type": "string" } } } }
+  }
+}

@@ -1,0 +1,338 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "cli-mercadorias",
+  "modulo": "cli",
+  "moduloNome": "Devolução de clientes",
+  "rota": "/clientes/mercadorias",
+  "acesso": "Usuário com módulo CLI ou master",
+  "navegacao": "⇆ Mercadorias c/ Vendedores",
+  "prd": {
+    "titulo": "Mercadorias com vendedores",
+    "eyebrow": "CONTROLE DE MERCADORIAS",
+    "descricao": "Acompanhe qual produto está com cada vendedor e se já foi entregue.",
+    "objetivo": "Controlar produtos retirados por vendedores (amostras, trocas) até a entrega.",
+    "problema": "Produtos saíam com vendedores sem registro de lote e quantidade, dificultando cobrança e rastreio.",
+    "usuarios": [
+      "Logística",
+      "Supervisor comercial"
+    ],
+    "requisitos": [
+      "Métricas: Itens cadastrados, Pendentes de entrega, Entregues, Quantidade pendente.",
+      "Painel \"Pendências por vendedor — Itens ainda não entregues\" (lista por vendedor com quantidade).",
+      "Formulário \"Nova mercadoria\": Código do produto*, Descrição*, Lote*, Quantidade*, Vendedor com o produto*, Status (Pendente de entrega/Entregue), Data do registro*, Data da entrega (só quando Entregue), Observações.",
+      "Tabela \"Mercadorias\" com Baixar CSV, Backup JSON, Restaurar JSON; filtros Pesquisar, Vendedor, Status, Limpar.",
+      "Ações por linha: Marcar como entregue, Editar, Excluir."
+    ],
+    "regras": [
+      "Ao marcar Entregue sem data, usar hoje.",
+      "Nome do vendedor normalizado (mesma grafia) para agrupar.",
+      "Quantidade > 0, aceita decimais."
+    ],
+    "metricas": [
+      "Pendências com mais de 15 dias = 0."
+    ]
+  },
+  "dados": {
+    "models": [
+      "SellerGood"
+    ],
+    "prisma": "enum GoodStatus {\n  PENDENTE // Pendente de entrega\n  ENTREGUE // Entregue\n}\n\nmodel SellerGood {\n  id           String     @id @default(cuid())\n  codigo       String     @db.VarChar(40)\n  descricao    String     @db.VarChar(160)\n  lote         String     @db.VarChar(40)\n  quantidade   Decimal    @db.Decimal(14, 3)\n  vendedor     String     @db.VarChar(80)\n  status       GoodStatus @default(PENDENTE)\n  registeredAt DateTime   @db.Date\n  deliveredAt  DateTime?  @db.Date\n  obs          String?\n  createdAt    DateTime   @default(now())\n  updatedAt    DateTime   @updatedAt\n\n  @@index([vendedor, status])\n}",
+    "operacoes": [
+      "sellerGood.groupBy({ by: [\"vendedor\"], where: { status: \"PENDENTE\" }, _sum: { quantidade: true }, _count: true })",
+      "create / update / delete"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/clientes/mercadorias\"] --> B[\"Métricas e pendências por vendedor\"]\n  A --> C[\"Nova mercadoria\"] --> D{\"Status Entregue?\"}\n  D -->|\"Sim\"| E[\"Mostrar Data da entrega\"]\n  D -->|\"Não\"| F[\"Ocultar Data da entrega\"]\n  E --> G[\"Registrar\"]\n  F --> G\n  G --> H[\"Tabela atualizada\"]\n  H --> I[\"Marcar como entregue\"] --> H\n  H --> J[\"Editar\"] --> C\n  H --> K[\"Excluir\"] --> L[\"Confirmar\"] --> H\n  B -->|\"clique no vendedor\"| M[\"Filtrar tabela pelo vendedor\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.feedback.warning-bg",
+        "valor": "#fff0df"
+      },
+      {
+        "token": "color.feedback.warning-fg",
+        "valor": "#98500b"
+      },
+      {
+        "token": "color.feedback.success-bg",
+        "valor": "#e4f4ef"
+      },
+      {
+        "token": "color.feedback.success-fg",
+        "valor": "#096653"
+      },
+      {
+        "token": "typography.metric",
+        "valor": "size: 32px, lineHeight: 1.2, weight: 700, color: brand.primary"
+      }
+    ]
+  },
+  "layout": [
+    "MetricGrid de 4.",
+    "Linha: Pendências por vendedor (1/3) + Nova mercadoria (2/3).",
+    "Panel Mercadorias com botões de exportação no panel-head e FilterBar abaixo."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell com o menu do módulo Clientes"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Card",
+      "uso": "Métricas e painéis"
+    },
+    {
+      "nome": "Form",
+      "uso": "Nova mercadoria"
+    },
+    {
+      "nome": "Combobox",
+      "uso": "Vendedor"
+    },
+    {
+      "nome": "Select",
+      "uso": "Status"
+    },
+    {
+      "nome": "Textarea",
+      "uso": "Observações"
+    },
+    {
+      "nome": "DataTable",
+      "uso": "Mercadorias"
+    },
+    {
+      "nome": "Badge",
+      "uso": "Pendente / Entregue"
+    },
+    {
+      "nome": "Input type=file",
+      "uso": "Restaurar JSON"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Excluir / Restaurar"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Dashboard"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Nova Devolução"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Acompanhamento"
+    },
+    {
+      "lucide": "ChartPie",
+      "svg": "chart-pie",
+      "uso": "Menu · KPIs"
+    },
+    {
+      "lucide": "ArrowLeftRight",
+      "svg": "arrow-left-right",
+      "uso": "Menu · Mercadorias c/ Vendedores"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Gráficos e Indicadores"
+    },
+    {
+      "lucide": "Settings2",
+      "svg": "settings-2",
+      "uso": "Menu · Motivos e Status"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "PackageCheck",
+      "svg": "package-check",
+      "uso": "Marcar como entregue"
+    },
+    {
+      "lucide": "PackageOpen",
+      "svg": "package-open",
+      "uso": "Pendente"
+    },
+    {
+      "lucide": "FileSpreadsheet",
+      "svg": "file-spreadsheet",
+      "uso": "Baixar CSV"
+    },
+    {
+      "lucide": "FileJson",
+      "svg": "file-json",
+      "uso": "Backup JSON"
+    },
+    {
+      "lucide": "Upload",
+      "svg": "upload",
+      "uso": "Restaurar JSON"
+    },
+    {
+      "lucide": "Pencil",
+      "svg": "pencil",
+      "uso": "Editar"
+    },
+    {
+      "lucide": "Trash2",
+      "svg": "trash-2",
+      "uso": "Excluir"
+    }
+  ],
+  "copy": {
+    "titulo": "Mercadorias com vendedores",
+    "subtitulo": "Acompanhe qual produto está com cada vendedor e se já foi entregue.",
+    "ctas": [
+      "Registrar mercadoria",
+      "Cancelar edição",
+      "Baixar CSV",
+      "Backup JSON",
+      "Restaurar JSON",
+      "Limpar filtros"
+    ],
+    "campos": [
+      [
+        "Pesquisar",
+        "placeholder \"Código, descrição, lote ou vendedor\""
+      ],
+      [
+        "Status",
+        "Pendente de entrega · Entregue"
+      ]
+    ],
+    "vazio": "Nenhuma mercadoria com vendedores. Registre a primeira no formulário ao lado.",
+    "sucesso": [
+      "Mercadoria registrada.",
+      "Marcada como entregue em {data}."
+    ],
+    "erros": [
+      "Informe código, descrição, lote, quantidade e vendedor.",
+      "Quantidade deve ser maior que zero."
+    ],
+    "confirmacoes": [
+      "Excluir {descricao} (lote {lote}) com {vendedor}?"
+    ]
+  },
+  "microInteracoes": [
+    "Campo Data da entrega aparece com slide-down ao escolher Entregue.",
+    "Ao editar, título vira \"Editar mercadoria\" e o botão \"Salvar alterações\".",
+    "Linha entregue fica com texto muted."
+  ],
+  "qa": {
+    "especificos": [
+      "Pendências por vendedor somam só pendentes.",
+      "CSV respeita filtros atuais.",
+      "Restaurar JSON pede confirmação e substitui só as mercadorias."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Visibilidade do status",
+        "aplicacao": "Pendências por vendedor sempre visíveis."
+      },
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Data de entrega só quando faz sentido."
+      },
+      {
+        "heuristica": "Flexibilidade",
+        "aplicacao": "Exportação e backup no próprio painel."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

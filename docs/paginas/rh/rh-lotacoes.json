@@ -1,0 +1,300 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "rh-lotacoes",
+  "modulo": "rh",
+  "moduloNome": "Gestão de pessoas",
+  "rota": "/pessoas/lotacoes",
+  "acesso": "Usuário com módulo RH ou master",
+  "navegacao": "⚑ Lotações",
+  "prd": {
+    "titulo": "Lotações",
+    "eyebrow": "CADASTRO",
+    "descricao": "Cada setor tem o líder (opcional), a quem ele responde e os postos previstos por ocupação. É isso que monta o organograma e o quadro de vagas.",
+    "objetivo": "Cadastrar setores, liderança, subordinação e postos previstos.",
+    "problema": "Estrutura organizacional não estava registrada em lugar nenhum.",
+    "usuarios": [
+      "Gestor",
+      "RH"
+    ],
+    "requisitos": [
+      "Passo 1 \"Novo setor\": Nome do setor*, Responde a (colaborador), Cadastrar setor.",
+      "Cards por setor: Nome, Líder (select de colaboradores), Responde a, Ordem (subir/descer), Excluir; lista de postos (Ocupação + Quantidade + remover) e \"+ Adicionar posto\"."
+    ],
+    "regras": [
+      "Nome único.",
+      "Responde a não pode gerar ciclo.",
+      "Excluir setor só sem colaboradores lotados.",
+      "Reduzir postos abaixo dos ocupados mostra aviso (gera \"fora do quadro\")."
+    ],
+    "metricas": [
+      "Todos os ativos lotados."
+    ]
+  },
+  "dados": {
+    "models": [
+      "Sector",
+      "SectorPost",
+      "Employee"
+    ],
+    "prisma": "model Sector {\n  id          String       @id @default(cuid())\n  nome        String       @unique @db.VarChar(80)\n  ordem       Int          @default(0)\n  liderId     String?\n  lider       Employee?    @relation(\"SectorLeader\", fields: [liderId], references: [id])\n  respondeAId String?      // colaborador a quem o setor responde\n  respondeA   Employee?    @relation(\"SectorReportsTo\", fields: [respondeAId], references: [id])\n  postos      SectorPost[]\n  members     Employee[]   @relation(\"EmployeeSector\")\n}\n\nmodel SectorPost {\n  id         String @id @default(cuid())\n  sectorId   String\n  sector     Sector @relation(fields: [sectorId], references: [id], onDelete: Cascade)\n  ocupacao   String @db.VarChar(80)\n  quantidade Int    @default(1) // postos previstos\n\n  @@unique([sectorId, ocupacao])\n}\n\nmodel Employee {\n  id                 String              @id @default(cuid())\n  nome               String              @db.VarChar(120)\n  roleId             String\n  role               Role                @relation(fields: [roleId], references: [id])\n  salario            Decimal?            @db.Decimal(12, 2) // individual; vazio = da função\n  admissao           DateTime            @db.Date\n  nascimento         DateTime            @db.Date\n  mesFerias          Int?                // 1..12\n  prorrogacaoDias    Int?                // 1..60 (experiência total até 90 dias)\n  aquisitivoInicio   DateTime?           @db.Date\n  sectorId           String?\n  sector             Sector?             @relation(\"EmployeeSector\", fields: [sectorId], references: [id])\n  ocupacao           String?             @db.VarChar(80)\n  superiorId         String?\n  superior           Employee?           @relation(\"Superior\", fields: [superiorId], references: [id])\n  subordinados       Employee[]          @relation(\"Superior\")\n  lotObs             String?             @db.VarChar(120)\n  ativo              Boolean             @default(true)\n  desligamento       DateTime?           @db.Date\n  importado          Boolean             @default(false)\n  createdAt          DateTime            @default(now())\n  updatedAt          DateTime            @updatedAt\n  avaliacoes         LevelEvaluation[]\n  ferias             Vacation[]\n  jornada            WorkdayOccurrence[]\n  liderDe            Sector[]            @relation(\"SectorLeader\")\n  setoresSubordinados Sector[]           @relation(\"SectorReportsTo\")\n\n  @@index([ativo])\n}",
+    "operacoes": [
+      "sector.create/update/delete",
+      "sectorPost.upsert/delete"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/pessoas/lotacoes\"] --> B[\"Novo setor\"] --> C[\"Cadastrar\"] --> D[\"Card do setor\"]\n  D --> E[\"Definir líder e responde a\"] --> F{\"Cria ciclo?\"}\n  F -->|\"Sim\"| G[\"Bloquear\"]\n  F -->|\"Não\"| H[\"Salvar\"]\n  D --> I[\"Adicionar posto: ocupação + quantidade\"]\n  I --> J{\"Abaixo dos ocupados?\"}\n  J -->|\"Sim\"| K[\"Aviso: ficará fora do quadro\"]\n  J -->|\"Não\"| H\n  D --> L[\"Excluir setor\"] --> M{\"Tem lotados?\"}\n  M -->|\"Sim\"| N[\"Bloqueado\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.neutral.surface-2",
+        "valor": "#fdf9f5"
+      },
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      },
+      {
+        "token": "layout.input-min-height",
+        "valor": "43px"
+      }
+    ]
+  },
+  "layout": [
+    "StepPanel 1 em linha.",
+    "Cards de setor (lot-card): cabeçalho em grade 1.2fr 1fr 1fr auto; postos em grade abaixo."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Gestão de Pessoas"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Form",
+      "uso": "Novo setor e postos"
+    },
+    {
+      "nome": "Select",
+      "uso": "Líder, Responde a"
+    },
+    {
+      "nome": "Input type=number",
+      "uso": "Quantidade"
+    },
+    {
+      "nome": "Card",
+      "uso": "Setor"
+    },
+    {
+      "nome": "Button",
+      "uso": "Subir/descer, Adicionar posto"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Excluir setor"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Painel"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Colaboradores"
+    },
+    {
+      "lucide": "BriefcaseBusiness",
+      "svg": "briefcase-business",
+      "uso": "Menu · Funções"
+    },
+    {
+      "lucide": "Network",
+      "svg": "network",
+      "uso": "Menu · Organograma"
+    },
+    {
+      "lucide": "TableProperties",
+      "svg": "table-properties",
+      "uso": "Menu · Quadro de lotação"
+    },
+    {
+      "lucide": "Flag",
+      "svg": "flag",
+      "uso": "Menu · Lotações"
+    },
+    {
+      "lucide": "Cake",
+      "svg": "cake",
+      "uso": "Menu · Aniversariantes"
+    },
+    {
+      "lucide": "TreePalm",
+      "svg": "tree-palm",
+      "uso": "Menu · Controle de férias"
+    },
+    {
+      "lucide": "Clock",
+      "svg": "clock",
+      "uso": "Menu · Controle de jornada"
+    },
+    {
+      "lucide": "Percent",
+      "svg": "percent",
+      "uso": "Menu · Reajuste anual"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Adicionar"
+    },
+    {
+      "lucide": "ArrowUp",
+      "svg": "arrow-up",
+      "uso": "Subir"
+    },
+    {
+      "lucide": "ArrowDown",
+      "svg": "arrow-down",
+      "uso": "Descer"
+    },
+    {
+      "lucide": "Crown",
+      "svg": "crown",
+      "uso": "Líder"
+    },
+    {
+      "lucide": "Trash2",
+      "svg": "trash-2",
+      "uso": "Excluir"
+    }
+  ],
+  "copy": {
+    "titulo": "Lotações",
+    "subtitulo": "Cada setor tem o líder (opcional), a quem ele responde e os postos previstos por ocupação. É isso que monta o organograma e o quadro de vagas.",
+    "ctas": [
+      "Cadastrar setor",
+      "+ Adicionar posto"
+    ],
+    "sucesso": [
+      "Setor \"{nome}\" cadastrado. Agora defina os postos previstos."
+    ],
+    "erros": [
+      "Esse vínculo criaria um ciclo na hierarquia.",
+      "Há {n} colaboradores lotados neste setor."
+    ]
+  },
+  "microInteracoes": [
+    "Alterações nos cards salvam ao sair do campo, com indicador \"Salvo\"."
+  ],
+  "qa": {
+    "especificos": [
+      "Ciclo bloqueado na API.",
+      "Ordem reflete no quadro."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Ciclos e exclusões bloqueados."
+      },
+      {
+        "heuristica": "Visibilidade",
+        "aplicacao": "Indicador de salvo."
+      },
+      {
+        "heuristica": "Correspondência",
+        "aplicacao": "Postos por ocupação como no quadro aprovado."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

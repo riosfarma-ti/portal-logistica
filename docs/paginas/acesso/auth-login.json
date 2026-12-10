@@ -1,0 +1,249 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "auth-login",
+  "modulo": "acesso",
+  "moduloNome": "Acesso e navegação",
+  "rota": "/login",
+  "acesso": "Público",
+  "navegacao": null,
+  "prd": {
+    "titulo": "Login",
+    "eyebrow": "—",
+    "descricao": "Entre com seu usuário e senha.",
+    "objetivo": "Autenticar usuários cadastrados e iniciar a sessão com os módulos liberados.",
+    "problema": "Os controles têm dados sensíveis (salários, créditos) e precisam de acesso individual e auditável.",
+    "usuarios": [
+      "Operadores da logística, fiscal, RH e master."
+    ],
+    "requisitos": [
+      "Campos Usuário e Senha, checkbox \"Mostrar senha\" e botão Entrar.",
+      "Em caso de sucesso, criar sessão (cookie httpOnly, SameSite=Lax) e redirecionar para a Home ou para a rota de origem (`?next=`).",
+      "Usuários inativos não entram.",
+      "Nota de rodapé explicando onde os dados ficam."
+    ],
+    "regras": [
+      "Mensagem de erro genérica: não revelar se o usuário existe.",
+      "Limitar tentativas: 5 falhas em 10 minutos por login+IP bloqueiam por 10 minutos.",
+      "Sessão expira após 12 horas de inatividade."
+    ],
+    "naoObjetivos": [
+      "SSO / login social.",
+      "Autoatendimento de senha (o master redefine)."
+    ],
+    "metricas": [
+      "Taxa de login com sucesso na 1ª tentativa > 90%."
+    ]
+  },
+  "dados": {
+    "models": [
+      "User",
+      "Session"
+    ],
+    "prisma": "enum Perfil {\n  MASTER   // gerencia usuários e tem acesso total\n  OPERADOR // usa apenas os módulos liberados\n}\n\nenum Modulo {\n  NFD        // Devolução a fornecedores\n  CLI        // Devolução de clientes\n  AG         // Agendamento de recebimento\n  RH         // Gestão de pessoas\n  EMB_1      // Embalagens · slot 1 (padrão: Isopor)\n  EMB_2      // Embalagens · slot 2 (padrão: Caixa)\n  EMB_3      // Embalagens · slot 3 (padrão: Fita/Etiqueta)\n}\n\nmodel User {\n  id           String    @id @default(cuid())\n  nome         String    @db.VarChar(80)\n  login        String    @unique @db.VarChar(40) // ^[a-z0-9._-]{3,40}$\n  passwordHash String    // argon2id (o protótipo usa sha256 x500 + salt)\n  perfil       Perfil    @default(OPERADOR)\n  modulos      Modulo[]\n  ativo        Boolean   @default(true)\n  createdAt    DateTime  @default(now())\n  updatedAt    DateTime  @updatedAt\n  sessions     Session[]\n}\n\nmodel Session {\n  id        String   @id @default(cuid())\n  userId    String\n  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)\n  expiresAt DateTime\n  createdAt DateTime @default(now())\n\n  @@index([userId])\n}",
+    "operacoes": [
+      "prisma.user.findUnique({ where: { login } })",
+      "argon2.verify(passwordHash, senha)",
+      "prisma.session.create(...)"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/login\"] --> B[\"Digitar usuário e senha\"]\n  B --> C[\"Entrar\"]\n  C --> D{\"Credenciais válidas e usuário ativo?\"}\n  D -->|\"Não\"| E[\"Usuário ou senha incorretos\"] --> B\n  D -->|\"Bloqueado por tentativas\"| F[\"Aguarde 10 minutos\"]\n  D -->|\"Sim\"| G[\"Criar sessão\"]\n  G --> H{\"Tem ?next e acesso ao módulo?\"}\n  H -->|\"Sim\"| I[\"Abrir rota de origem\"]\n  H -->|\"Não\"| J[\"Home\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "radius.auth",
+        "valor": "18px"
+      },
+      {
+        "token": "shadow.auth",
+        "valor": "0 24px 70px #00000044"
+      },
+      {
+        "token": "color.feedback.danger-fg",
+        "valor": "#a62727"
+      },
+      {
+        "token": "typography.hint",
+        "valor": "size: 11px, weight: 400, color: text-muted"
+      }
+    ]
+  },
+  "layout": [
+    "Mesmo card do Primeiro acesso: fundo em gradiente laranja, card 420px, logo 200px.",
+    "Nota final em 11px muted."
+  ],
+  "componentes": [
+    {
+      "nome": "Card",
+      "uso": "Card de login"
+    },
+    {
+      "nome": "Input + Label",
+      "uso": "Usuário (autocomplete=username) e Senha (current-password)"
+    },
+    {
+      "nome": "Checkbox",
+      "uso": "Mostrar senha"
+    },
+    {
+      "nome": "Button",
+      "uso": "Entrar (primário, largura total)"
+    },
+    {
+      "nome": "Alert",
+      "uso": "Erro de autenticação (role=alert)"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LogIn",
+      "svg": "log-in",
+      "uso": "Botão Entrar"
+    },
+    {
+      "lucide": "Eye",
+      "svg": "eye",
+      "uso": "Mostrar senha"
+    },
+    {
+      "lucide": "EyeOff",
+      "svg": "eye-off",
+      "uso": "Ocultar senha"
+    },
+    {
+      "lucide": "CircleAlert",
+      "svg": "circle-alert",
+      "uso": "Erro"
+    }
+  ],
+  "copy": {
+    "titulo": "Portal da Logística",
+    "subtitulo": "Entre com seu usuário e senha.",
+    "ctas": [
+      "Entrar"
+    ],
+    "erros": [
+      "Usuário ou senha incorretos.",
+      "Usuário desativado. Fale com o responsável pelo acesso master.",
+      "Muitas tentativas. Tente de novo em 10 minutos."
+    ],
+    "campos": [
+      [
+        "Nota",
+        "Seu acesso é individual. Não compartilhe sua senha."
+      ]
+    ]
+  },
+  "microInteracoes": [
+    "Foco inicial no campo Usuário.",
+    "Ao errar, limpar só a senha e focá-la.",
+    "Caps Lock ativo mostra aviso discreto abaixo da senha.",
+    "Botão desabilitado com spinner durante a verificação."
+  ],
+  "qa": {
+    "especificos": [
+      "Login inválido não informa se o usuário existe.",
+      "Usuário inativo recebe mensagem própria após senha correta.",
+      "6ª tentativa falha em 10 min é bloqueada.",
+      "Cookie de sessão é httpOnly e Secure em produção.",
+      "?next com módulo não liberado cai na Home."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Mostrar senha e aviso de Caps Lock."
+      },
+      {
+        "heuristica": "Reconhecer, diagnosticar e recuperar",
+        "aplicacao": "Mensagens claras com próximo passo (falar com o master)."
+      },
+      {
+        "heuristica": "Estética minimalista",
+        "aplicacao": "Apenas dois campos e uma ação."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

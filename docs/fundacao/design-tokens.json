@@ -1,0 +1,111 @@
+{
+  "$schema": "https://design-tokens.github.io/community-group/format/",
+  "$description": "RIOSFARMA · Portal da Logística — tokens extraídos do CSS do protótipo (identidade branco + laranja).",
+  "color": {
+    "brand": {
+      "primary":        { "$value": "#d9620a", "$description": "Botão primário, links, números das métricas" },
+      "primary-hover":  { "$value": "#b8520a" },
+      "primary-strong": { "$value": "#9a4507", "$description": "Texto sobre fundo laranja claro" },
+      "accent":         { "$value": "#f58220", "$description": "Faixa do header, borda ativa do menu, destaques" },
+      "focus":          { "$value": "#ed9c48", "$description": "Outline 3px de :focus-visible" },
+      "tint-50":        { "$value": "#fff7f0" },
+      "tint-100":       { "$value": "#fff1e3", "$description": "Fundo de ícones, chips, item ativo do menu" },
+      "tint-200":       { "$value": "#ffe1c6" },
+      "tint-300":       { "$value": "#f6d2b0", "$description": "Bordas de destaque" }
+    },
+    "neutral": {
+      "background": { "$value": "#faf7f4", "$description": "Fundo da aplicação" },
+      "surface":    { "$value": "#ffffff", "$description": "Cards, painéis, sidebar, header" },
+      "surface-2":  { "$value": "#fdf9f5", "$description": "Linhas de NF, cabeçalho de grupo" },
+      "table-head": { "$value": "#faf6f2" },
+      "border":     { "$value": "#eee4da" },
+      "input-border": { "$value": "#ddd1c5" },
+      "text":       { "$value": "#2b2118" },
+      "text-muted": { "$value": "#75685c" },
+      "placeholder":{ "$value": "#8c98a8" },
+      "overlay":    { "$value": "#2a180a88", "$description": "Backdrop de dialog" }
+    },
+    "feedback": {
+      "success-bg": { "$value": "#e4f4ef" }, "success-fg": { "$value": "#096653" },
+      "success":    { "$value": "#087564", "$description": "Tag 'dados locais', indicador online" },
+      "warning-bg": { "$value": "#fff0df" }, "warning-fg": { "$value": "#98500b" },
+      "notice-bg":  { "$value": "#fff8ef" }, "notice-border": { "$value": "#f0c99d" }, "notice-fg": { "$value": "#7d4b17" },
+      "danger-bg":  { "$value": "#fde8e8" }, "danger-fg":  { "$value": "#a62727" },
+      "required":   { "$value": "#c0392b" },
+      "info-bg":    { "$value": "#e8eef8" }, "info-fg":    { "$value": "#2f4e7a" }
+    },
+    "status-agendamento": {
+      "sem-status":         { "bg": { "$value": "#eeeeee" }, "fg": { "$value": "#666666" } },
+      "aguardando-chegada": { "bg": { "$value": "#fff0df" }, "fg": { "$value": "#98500b" } },
+      "em-recebimento":     { "bg": { "$value": "#fff6c7" }, "fg": { "$value": "#7a5b00" } },
+      "concluido":          { "bg": { "$value": "#3f7d0f" }, "fg": { "$value": "#ffffff" } },
+      "reagendado":         { "bg": { "$value": "#ece1f7" }, "fg": { "$value": "#6a2c91" } },
+      "nao-compareceu":     { "bg": { "$value": "#fde8e8" }, "fg": { "$value": "#a62727" } },
+      "cancelado":          { "bg": { "$value": "#eeeeee" }, "fg": { "$value": "#666666" } }
+    },
+    "palette-cadastro": {
+      "$description": "Paleta de cores atribuível a laboratórios/transportadoras (bg, fg).",
+      "cinza":            ["#e8e6e3", "#4a4a4a"],
+      "amarelo":          ["#fdeeb4", "#7a5b00"],
+      "vermelho":         ["#d63a3a", "#ffffff"],
+      "azul-claro":       ["#7cc4f2", "#0b3f66"],
+      "vinho":            ["#a3242b", "#ffffff"],
+      "verde-claro":      ["#cfeccf", "#2d6a2d"],
+      "rosa":             ["#ffd1d6", "#a12a3a"],
+      "turquesa":         ["#c9f3f7", "#0e6470"],
+      "azul-acinzentado": ["#dbe7f6", "#2f4e7a"],
+      "azul":             ["#1f6fd1", "#ffffff"],
+      "lilas":            ["#e9d7f7", "#6a2c91"],
+      "laranja":          ["#ffe1c6", "#9a4507"],
+      "verde":            ["#2e7d32", "#ffffff"],
+      "grafite":          ["#424242", "#ffffff"]
+    },
+    "chart": {
+      "$description": "Série categórica para gráficos (ordem fixa).",
+      "series": ["#d9620a", "#087564", "#2f4e7a", "#a62727", "#7a5b00", "#6a2c91", "#0e6470", "#9a4507"]
+    }
+  },
+  "typography": {
+    "font-family": { "$value": "'Segoe UI', Arial, sans-serif", "$description": "Sugestão web: Inter como fallback cross-platform" },
+    "base":     { "size": "14px", "lineHeight": 1.5, "weight": 400 },
+    "h1":       { "size": "30px", "lineHeight": 1.2, "weight": 700, "letterSpacing": "-0.7px" },
+    "h2":       { "size": "16px", "lineHeight": 1.3, "weight": 700 },
+    "h2-hero":  { "size": "26px", "lineHeight": 1.2, "weight": 700 },
+    "eyebrow":  { "size": "10px", "weight": 700, "letterSpacing": "1.7px", "transform": "uppercase", "color": "text-muted" },
+    "label":    { "size": "12px", "weight": 600 },
+    "hint":     { "size": "11px", "weight": 400, "color": "text-muted" },
+    "metric":   { "size": "32px", "lineHeight": 1.2, "weight": 700, "color": "brand.primary" },
+    "table":    { "size": "12px" },
+    "table-head": { "size": "10px", "weight": 700, "letterSpacing": "0.5px", "transform": "uppercase" },
+    "badge":    { "size": "11px", "weight": 600 },
+    "nav":      { "size": "16px", "weight": 400 }
+  },
+  "spacing": {
+    "$description": "Escala derivada dos gaps/paddings do protótipo (px).",
+    "0": 0, "1": 4, "2": 6, "3": 8, "4": 10, "5": 12, "6": 14, "7": 16, "8": 18, "9": 20, "10": 22, "11": 24, "12": 26, "13": 34, "14": 36, "15": 45
+  },
+  "radius": {
+    "sm": "7px", "md": "8px", "lg": "10px", "xl": "14px", "dialog": "16px", "auth": "18px", "pill": "20px"
+  },
+  "shadow": {
+    "sidebar": "4px 0 24px #b8520a0d",
+    "card-home": "0 10px 30px #b8520a14",
+    "dialog": "0 20px 80px #2a160550",
+    "auth": "0 24px 70px #00000044"
+  },
+  "layout": {
+    "sidebar-width": "250px",
+    "header-height": "84px",
+    "header-accent-border": "3px",
+    "main-max-width": "1600px",
+    "main-padding": "34px 36px",
+    "input-min-height": "43px",
+    "breakpoints": { "sm": "760px", "md": "1000px", "lg": "1100px" }
+  },
+  "motion": {
+    "duration-fast": "180ms",
+    "easing": "ease",
+    "press": "translateY(1px)",
+    "reduced-motion": "Desligar transições quando prefers-reduced-motion: reduce"
+  }
+}

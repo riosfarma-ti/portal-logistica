@@ -1,0 +1,286 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "cli-kpis",
+  "modulo": "cli",
+  "moduloNome": "Devolução de clientes",
+  "rota": "/clientes/kpis",
+  "acesso": "Usuário com módulo CLI ou master",
+  "navegacao": "◔ KPIs",
+  "prd": {
+    "titulo": "KPIs por motivo e por cliente",
+    "eyebrow": "INDICADORES",
+    "descricao": "Quantidade e valor do crédito. Clique em uma linha para ver as devoluções no Acompanhamento.",
+    "objetivo": "Mostrar quantidade e valor de crédito agrupados por motivo e por cliente para ações corretivas.",
+    "problema": "Clientes reincidentes e motivos evitáveis (erro de digitação, pedido duplicado) não eram medidos.",
+    "usuarios": [
+      "Gestor comercial",
+      "Qualidade"
+    ],
+    "requisitos": [
+      "Filtros: De, Até, Motivo, Tipo de devolução, Limpar filtros.",
+      "Tabela \"KPIs por motivo\": Motivo, Quantidade, % do total, Valor do crédito, % do valor, Ticket médio; ordenável clicando no título da coluna.",
+      "Tabela \"KPIs por cliente\": busca (cliente ou código), seletor Mostrar (Top 10/20/50/100/Todos), colunas Cód., Razão social, Quantidade, Valor, último motivo.",
+      "Clique em linha abre /clientes/devolucoes com o filtro correspondente."
+    ],
+    "regras": [
+      "Percentuais calculados sobre o conjunto filtrado.",
+      "Ordenação padrão por quantidade desc."
+    ],
+    "metricas": [
+      "Redução de devoluções por erro interno trimestre a trimestre."
+    ]
+  },
+  "dados": {
+    "models": [
+      "CliReturn",
+      "Customer",
+      "CliReason",
+      "CliStatus",
+      "CliReturnType",
+      "CliHistory"
+    ],
+    "prisma": "model Customer {\n  cod         String      @id @db.VarChar(20)\n  razaoSocial String      @db.VarChar(160)\n  returns     CliReturn[]\n}\n\nmodel CliReason {\n  id      String      @id @default(cuid())\n  nome    String      @unique @db.VarChar(80)\n  ordem   Int         @default(0)\n  returns CliReturn[]\n}\n\nmodel CliStatus {\n  id      String      @id @default(cuid())\n  nome    String      @unique @db.VarChar(80)\n  final   Boolean     @default(false) // \"Conclui a devolução\"\n  ordem   Int         @default(0)\n  returns CliReturn[]\n}\n\nmodel CliReturnType {\n  id      String      @id @default(cuid())\n  nome    String      @unique @db.VarChar(80)\n  ordem   Int         @default(0)\n  returns CliReturn[]\n}\n\nmodel CliReturn {\n  id          String         @id @default(cuid())\n  openedAt    DateTime?      @db.Date // Início da ocorrência\n  customerCod String\n  customer    Customer       @relation(fields: [customerCod], references: [cod])\n  nf          String         @db.VarChar(40)\n  nfDate      DateTime?      @db.Date\n  nfIn        String?        @db.VarChar(40)\n  nfInDate    DateTime?      @db.Date\n  credit      String?        @db.VarChar(40)\n  creditValue Decimal?       @db.Decimal(14, 2)\n  reasonId    String\n  reason      CliReason      @relation(fields: [reasonId], references: [id])\n  seller      String?        @db.VarChar(80)\n  typeId      String?\n  type        CliReturnType? @relation(fields: [typeId], references: [id])\n  statusId    String\n  status      CliStatus      @relation(fields: [statusId], references: [id])\n  entryDate   DateTime?      @db.Date\n  carrier     String?        @db.VarChar(120)\n  obs         String?\n  createdAt   DateTime       @default(now())\n  updatedAt   DateTime       @updatedAt\n  history     CliHistory[]\n\n  @@index([customerCod])\n  @@index([statusId])\n  @@index([reasonId])\n  @@index([openedAt])\n}\n\nmodel CliHistory {\n  id       String    @id @default(cuid())\n  returnId String\n  ret      CliReturn @relation(fields: [returnId], references: [id], onDelete: Cascade)\n  at       DateTime  @default(now())\n  type     String    @db.VarChar(40)\n  message  String\n  userName String?\n\n  @@index([returnId, at])\n}",
+    "operacoes": [
+      "groupBy reasonId _count _sum creditValue",
+      "groupBy customerCod _count _sum creditValue take top"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/clientes/kpis\"] --> B[\"Filtros\"]\n  B --> C[\"KPIs por motivo\"]\n  B --> D[\"KPIs por cliente\"]\n  C -->|\"clique no cabeçalho\"| E[\"Reordenar\"]\n  C -->|\"clique na linha\"| F[\"/clientes/devolucoes?motivo=...\"]\n  D --> G[\"Buscar cliente / escolher Top N\"]\n  D -->|\"clique na linha\"| H[\"/clientes/devolucoes?q=cod\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "typography.table",
+        "valor": "size: 12px"
+      },
+      {
+        "token": "color.brand.tint-50",
+        "valor": "#fff7f0"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      }
+    ]
+  },
+  "layout": [
+    "FilterBar.",
+    "Panel KPIs por motivo (largura total).",
+    "Panel KPIs por cliente com busca e seletor Top no panel-head."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell com o menu do módulo Clientes"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "DataTable (sortable)",
+      "uso": "Duas tabelas de KPI"
+    },
+    {
+      "nome": "Select",
+      "uso": "Filtros e Top N"
+    },
+    {
+      "nome": "Input (search)",
+      "uso": "Buscar cliente"
+    },
+    {
+      "nome": "Progress",
+      "uso": "Barra inline do % na célula"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Dashboard"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Nova Devolução"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Acompanhamento"
+    },
+    {
+      "lucide": "ChartPie",
+      "svg": "chart-pie",
+      "uso": "Menu · KPIs"
+    },
+    {
+      "lucide": "ArrowLeftRight",
+      "svg": "arrow-left-right",
+      "uso": "Menu · Mercadorias c/ Vendedores"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Gráficos e Indicadores"
+    },
+    {
+      "lucide": "Settings2",
+      "svg": "settings-2",
+      "uso": "Menu · Motivos e Status"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "ArrowUpDown",
+      "svg": "arrow-up-down",
+      "uso": "Coluna ordenável"
+    },
+    {
+      "lucide": "ArrowUp",
+      "svg": "arrow-up",
+      "uso": "Ordem asc"
+    },
+    {
+      "lucide": "ArrowDown",
+      "svg": "arrow-down",
+      "uso": "Ordem desc"
+    },
+    {
+      "lucide": "Search",
+      "svg": "search",
+      "uso": "Buscar cliente"
+    }
+  ],
+  "copy": {
+    "titulo": "KPIs por motivo e por cliente",
+    "subtitulo": "Quantidade e valor do crédito. Clique em uma linha para ver as devoluções no Acompanhamento.",
+    "ctas": [
+      "Limpar filtros"
+    ],
+    "campos": [
+      [
+        "Motivo (head)",
+        "Clique no título da coluna para ordenar"
+      ],
+      [
+        "Buscar",
+        "placeholder \"Buscar cliente ou código\""
+      ],
+      [
+        "Mostrar",
+        "Top 10 · Top 20 · Top 50 · Top 100 · Todos"
+      ]
+    ],
+    "vazio": "Sem devoluções no período."
+  },
+  "microInteracoes": [
+    "Cabeçalho ordenável mostra seta e aria-sort.",
+    "Hover na linha: fundo #fff7f0 e cursor pointer.",
+    "Barra de % cresce na entrada."
+  ],
+  "qa": {
+    "especificos": [
+      "Soma das quantidades por motivo = total filtrado.",
+      "aria-sort correto nas colunas.",
+      "Clique na linha aplica filtro na lista."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Flexibilidade e eficiência",
+        "aplicacao": "Ordenação por qualquer coluna e Top N."
+      },
+      {
+        "heuristica": "Reconhecer em vez de lembrar",
+        "aplicacao": "Drill-down direto para a lista."
+      },
+      {
+        "heuristica": "Estética minimalista",
+        "aplicacao": "Duas tabelas, sem gráficos redundantes."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

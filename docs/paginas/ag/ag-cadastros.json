@@ -1,0 +1,299 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "ag-cadastros",
+  "modulo": "ag",
+  "moduloNome": "Agendamento de recebimento",
+  "rota": "/agendamento/cadastros",
+  "acesso": "Usuário com módulo AG ou master",
+  "navegacao": "☷ Laboratórios e Transportadoras",
+  "prd": {
+    "titulo": "Laboratórios e Transportadoras",
+    "eyebrow": "CADASTRO",
+    "descricao": "Os nomes cadastrados aparecem nas listas do agendamento, cada um com a sua cor.",
+    "objetivo": "Manter laboratórios e transportadoras com uma cor de identificação.",
+    "problema": "Nomes digitados livremente geravam duplicidades e a agenda era difícil de ler.",
+    "usuarios": [
+      "Agendador",
+      "Master"
+    ],
+    "requisitos": [
+      "Dois painéis lado a lado: Laboratórios e Transportadoras.",
+      "Formulário: Novo nome* + Cor (select da paleta com prévia) + Adicionar.",
+      "Lista com ColorTag, contagem de agendamentos, renomear, trocar cor, excluir."
+    ],
+    "regras": [
+      "Nome único (case-insensitive).",
+      "Excluir só sem agendamentos.",
+      "Paleta fixa de 14 cores (Cinza, Amarelo, Vermelho, Azul claro, Vinho, Verde claro, Rosa, Turquesa, Azul acinzentado, Azul, Lilás, Laranja, Verde, Grafite)."
+    ],
+    "metricas": [
+      "Sem nomes duplicados."
+    ]
+  },
+  "dados": {
+    "models": [
+      "AgLab",
+      "AgCarrier"
+    ],
+    "prisma": "model AgLab {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20) // nome da cor da paleta (ex.: \"Azul claro\")\n  schedules AgSchedule[]\n}\n\nmodel AgCarrier {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20)\n  schedules AgSchedule[]\n}",
+    "operacoes": [
+      "agLab.findMany({ include: { _count: { select: { schedules: true } } } })",
+      "create / update / delete condicionado (idem AgCarrier)"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/agendamento/cadastros\"] --> B[\"Laboratórios\"]\n  A --> C[\"Transportadoras\"]\n  B --> D[\"Nome + cor\"] --> E{\"Nome único?\"}\n  E -->|\"Sim\"| F[\"Adicionar\"]\n  E -->|\"Não\"| G[\"Erro\"]\n  B --> H[\"Trocar cor\"] --> I[\"Agenda passa a usar a nova cor\"]\n  B --> J[\"Excluir\"] --> K{\"Tem agendamentos?\"}\n  K -->|\"Sim\"| L[\"Bloqueado\"]\n  K -->|\"Não\"| M[\"Confirmar\"]\n  C --> D"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.palette-cadastro.cinza",
+        "valor": "bg #e8e6e3 · fg #4a4a4a"
+      },
+      {
+        "token": "color.palette-cadastro.amarelo",
+        "valor": "bg #fdeeb4 · fg #7a5b00"
+      },
+      {
+        "token": "color.palette-cadastro.vermelho",
+        "valor": "bg #d63a3a · fg #ffffff"
+      },
+      {
+        "token": "color.palette-cadastro.azul-claro",
+        "valor": "bg #7cc4f2 · fg #0b3f66"
+      },
+      {
+        "token": "color.palette-cadastro.verde",
+        "valor": "bg #2e7d32 · fg #ffffff"
+      },
+      {
+        "token": "color.palette-cadastro.lilas",
+        "valor": "bg #e9d7f7 · fg #6a2c91"
+      },
+      {
+        "token": "radius.pill",
+        "valor": "20px"
+      }
+    ]
+  },
+  "layout": [
+    "Grade de 2 colunas (cad-grid), 1 coluna < 1100px.",
+    "Formulário em linha: 1fr 150px auto."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Agendamento (tag \"PILOTO\")"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Card",
+      "uso": "Painéis"
+    },
+    {
+      "nome": "Input",
+      "uso": "Nome"
+    },
+    {
+      "nome": "Select",
+      "uso": "Cor com amostra (ColorTag no item)"
+    },
+    {
+      "nome": "Badge",
+      "uso": "ColorTag e contagem"
+    },
+    {
+      "nome": "Popover",
+      "uso": "Trocar cor na lista"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Excluir"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "CalendarDays",
+      "svg": "calendar-days",
+      "uso": "Menu · Agenda"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Novo agendamento"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Indicadores"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Laboratórios e Transportadoras"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "FlaskConical",
+      "svg": "flask-conical",
+      "uso": "Laboratórios"
+    },
+    {
+      "lucide": "Truck",
+      "svg": "truck",
+      "uso": "Transportadoras"
+    },
+    {
+      "lucide": "Palette",
+      "svg": "palette",
+      "uso": "Cor"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Adicionar"
+    },
+    {
+      "lucide": "Trash2",
+      "svg": "trash-2",
+      "uso": "Excluir"
+    }
+  ],
+  "copy": {
+    "titulo": "Laboratórios e Transportadoras",
+    "subtitulo": "Os nomes cadastrados aparecem nas listas do agendamento, cada um com a sua cor.",
+    "ctas": [
+      "Adicionar"
+    ],
+    "campos": [
+      [
+        "Novo laboratório",
+        "Nome"
+      ],
+      [
+        "Nova transportadora",
+        "Nome"
+      ],
+      [
+        "Cor",
+        "Paleta de 14 cores"
+      ]
+    ],
+    "sucesso": [
+      "\"{nome}\" adicionado."
+    ],
+    "erros": [
+      "Já existe com esse nome.",
+      "Em uso por {n} agendamentos."
+    ]
+  },
+  "microInteracoes": [
+    "Prévia da tag muda ao escolher a cor.",
+    "Nova linha entra com destaque."
+  ],
+  "qa": {
+    "especificos": [
+      "Contraste de todas as combinações da paleta ≥ 4.5:1.",
+      "Trocar cor reflete na agenda."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Reconhecer em vez de lembrar",
+        "aplicacao": "Cor por parceiro."
+      },
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Nome único, exclusão protegida."
+      },
+      {
+        "heuristica": "Consistência",
+        "aplicacao": "Mesmo padrão nos dois painéis."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

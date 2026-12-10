@@ -1,0 +1,293 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "rh-funcoes",
+  "modulo": "rh",
+  "moduloNome": "Gestão de pessoas",
+  "rota": "/pessoas/funcoes",
+  "acesso": "Usuário com módulo RH ou master",
+  "navegacao": "◇ Funções",
+  "prd": {
+    "titulo": "Funções",
+    "eyebrow": "CADASTRO",
+    "descricao": "As funções cadastradas aqui aparecem na lista do cadastro de colaboradores.",
+    "objetivo": "Manter funções com salário (quando acima do piso) e quantidade de avaliações de nível.",
+    "problema": "Salário e plano de níveis por função ficavam em planilhas separadas.",
+    "usuarios": [
+      "RH",
+      "Gestor"
+    ],
+    "requisitos": [
+      "Passo 1 \"Nova função\": Nome*, Salário da função (vazio = piso), Cadastrar função.",
+      "Passo 2 \"Funções cadastradas\": Função, Salário da função, Avaliações de nível (editável 0–5), Colaboradores ativos, Desligados, Ações (Editar, Excluir)."
+    ],
+    "regras": [
+      "Renomear atualiza todos os colaboradores (FK).",
+      "Excluir só sem colaboradores.",
+      "Salários são dados sensíveis (LGPD): ocultos por padrão (blur) e só exibidos ao marcar \"Mostrar salários\"; nunca entram em logs.",
+      "Salário da função vazio = usa o piso de RhSettings."
+    ],
+    "metricas": [
+      "Todas as funções com nº de avaliações definido."
+    ]
+  },
+  "dados": {
+    "models": [
+      "Role",
+      "Employee",
+      "RhSettings"
+    ],
+    "prisma": "model RhSettings {\n  id   Int      @id @default(1)\n  piso Decimal? @db.Decimal(12, 2) // piso salarial do sindicato\n}\n\nmodel Role {\n  id        String     @id @default(cuid())\n  nome      String     @unique @db.VarChar(80)\n  salario   Decimal?   @db.Decimal(12, 2) // vazio = piso\n  niveis    Int        @default(0)        // quantidade de avaliações de nível\n  employees Employee[]\n}\n\nmodel Employee {\n  id                 String              @id @default(cuid())\n  nome               String              @db.VarChar(120)\n  roleId             String\n  role               Role                @relation(fields: [roleId], references: [id])\n  salario            Decimal?            @db.Decimal(12, 2) // individual; vazio = da função\n  admissao           DateTime            @db.Date\n  nascimento         DateTime            @db.Date\n  mesFerias          Int?                // 1..12\n  prorrogacaoDias    Int?                // 1..60 (experiência total até 90 dias)\n  aquisitivoInicio   DateTime?           @db.Date\n  sectorId           String?\n  sector             Sector?             @relation(\"EmployeeSector\", fields: [sectorId], references: [id])\n  ocupacao           String?             @db.VarChar(80)\n  superiorId         String?\n  superior           Employee?           @relation(\"Superior\", fields: [superiorId], references: [id])\n  subordinados       Employee[]          @relation(\"Superior\")\n  lotObs             String?             @db.VarChar(120)\n  ativo              Boolean             @default(true)\n  desligamento       DateTime?           @db.Date\n  importado          Boolean             @default(false)\n  createdAt          DateTime            @default(now())\n  updatedAt          DateTime            @updatedAt\n  avaliacoes         LevelEvaluation[]\n  ferias             Vacation[]\n  jornada            WorkdayOccurrence[]\n  liderDe            Sector[]            @relation(\"SectorLeader\")\n  setoresSubordinados Sector[]           @relation(\"SectorReportsTo\")\n\n  @@index([ativo])\n}",
+    "operacoes": [
+      "role.findMany({ include: { _count: { select: { employees: { where: { ativo: true } } } } } })",
+      "role.create/update/delete"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/pessoas/funcoes\"] --> B[\"Nova função\"] --> C{\"Nome único?\"}\n  C -->|\"Sim\"| D[\"Cadastrar\"]\n  C -->|\"Não\"| E[\"Erro\"]\n  D --> F[\"Lista\"]\n  F --> G[\"Alterar nº de avaliações\"] --> H[\"Recalcula avaliações dos colaboradores\"]\n  F --> I[\"Editar nome ou salário\"]\n  F --> J[\"Excluir\"] --> K{\"Tem colaboradores?\"}\n  K -->|\"Sim\"| L[\"Bloqueado\"]\n  K -->|\"Não\"| M[\"Confirmar\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      },
+      {
+        "token": "typography.table",
+        "valor": "size: 12px"
+      }
+    ]
+  },
+  "layout": [
+    "StepPanel 1 em linha (nome, salário, botão); StepPanel 2 com DataTable."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Gestão de Pessoas"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Form",
+      "uso": "Nova função"
+    },
+    {
+      "nome": "MoneyInput",
+      "uso": "Salário da função"
+    },
+    {
+      "nome": "Select",
+      "uso": "Avaliações de nível (0–5) inline"
+    },
+    {
+      "nome": "DataTable",
+      "uso": "Funções"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Excluir"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Painel"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Colaboradores"
+    },
+    {
+      "lucide": "BriefcaseBusiness",
+      "svg": "briefcase-business",
+      "uso": "Menu · Funções"
+    },
+    {
+      "lucide": "Network",
+      "svg": "network",
+      "uso": "Menu · Organograma"
+    },
+    {
+      "lucide": "TableProperties",
+      "svg": "table-properties",
+      "uso": "Menu · Quadro de lotação"
+    },
+    {
+      "lucide": "Flag",
+      "svg": "flag",
+      "uso": "Menu · Lotações"
+    },
+    {
+      "lucide": "Cake",
+      "svg": "cake",
+      "uso": "Menu · Aniversariantes"
+    },
+    {
+      "lucide": "TreePalm",
+      "svg": "tree-palm",
+      "uso": "Menu · Controle de férias"
+    },
+    {
+      "lucide": "Clock",
+      "svg": "clock",
+      "uso": "Menu · Controle de jornada"
+    },
+    {
+      "lucide": "Percent",
+      "svg": "percent",
+      "uso": "Menu · Reajuste anual"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Cadastrar função"
+    },
+    {
+      "lucide": "Star",
+      "svg": "star",
+      "uso": "Avaliações"
+    },
+    {
+      "lucide": "Pencil",
+      "svg": "pencil",
+      "uso": "Editar"
+    },
+    {
+      "lucide": "Trash2",
+      "svg": "trash-2",
+      "uso": "Excluir"
+    }
+  ],
+  "copy": {
+    "titulo": "Funções",
+    "subtitulo": "As funções cadastradas aqui aparecem na lista do cadastro de colaboradores. Renomear uma função atualiza todos que estão nela. Defina quantas avaliações de nível cada função tem. Salário da função só para quem paga acima do piso do sindicato; vazio = piso.",
+    "ctas": [
+      "Cadastrar função"
+    ],
+    "campos": [
+      [
+        "Salário da função",
+        "placeholder \"Vazio = piso\""
+      ]
+    ],
+    "sucesso": [
+      "Função cadastrada.",
+      "Função renomeada: {n} colaboradores atualizados."
+    ],
+    "erros": [
+      "Já existe uma função com esse nome.",
+      "Há {n} colaboradores nesta função."
+    ]
+  },
+  "microInteracoes": [
+    "Alterar o nº de avaliações salva na hora com toast.",
+    "Salário segue a regra de ocultação do módulo."
+  ],
+  "qa": {
+    "especificos": [
+      "Renomear não quebra vínculos.",
+      "Exclusão bloqueada com uso."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Consistência",
+        "aplicacao": "Mesmo padrão de cadastro."
+      },
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Exclusão protegida."
+      },
+      {
+        "heuristica": "Eficiência",
+        "aplicacao": "Edição inline de níveis."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

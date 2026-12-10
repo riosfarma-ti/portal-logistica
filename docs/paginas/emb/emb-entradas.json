@@ -1,0 +1,321 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "emb-entradas",
+  "modulo": "emb",
+  "moduloNome": "Controle de embalagens (Isopor · Caixa · Fita/Etiqueta)",
+  "rota": "/embalagens/[slot]/entradas",
+  "acesso": "Usuário com o módulo EMB_1, EMB_2 ou EMB_3 correspondente, ou master",
+  "navegacao": "＋ Entradas",
+  "prd": {
+    "titulo": "Entradas (Embalagens)",
+    "eyebrow": "REGISTRO DE COMPRAS E AJUSTES · {NOME DO CONTROLE}",
+    "descricao": "Lance cada compra com fornecedor, quantidade e custo. Ajustes de saldo entram aqui sem fornecedor.",
+    "objetivo": "Registrar compras e ajustes de saldo das embalagens.",
+    "problema": "Sem registro de custo e fornecedor não havia custo médio nem histórico de compras.",
+    "usuarios": [
+      "Compras",
+      "Encarregado de expedição"
+    ],
+    "requisitos": [
+      "Todas as consultas filtram por `slot` (1, 2 ou 3) vindo da rota `/embalagens/[slot]`; o acesso exige o módulo EMB_{slot}.",
+      "Passo 1 \"Nova entrada\": Data da entrada*, Responsável, Produto* (select), Fornecedor (select; vazio = ajuste), Quantidade*, Custo unitário (R$), Registrar entrada.",
+      "Passo 2 \"Entradas registradas\": filtros Pesquisar (produto, fornecedor ou responsável), De, Até, Limpar; tabela Data, Produto, Fornecedor, Quantidade, Custo unit., Total, Responsável, Ações (Excluir).",
+      "Mostrar o total do período filtrado no rodapé da tabela."
+    ],
+    "regras": [
+      "Sem fornecedor = ajuste de saldo; quantidade negativa retira do saldo.",
+      "Com fornecedor, quantidade deve ser > 0.",
+      "Custo ≥ 0; Total = quantidade × custo.",
+      "Registrar usuário logado (userName).",
+      "Excluir pede confirmação e não pode deixar saldo negativo sem aviso."
+    ],
+    "metricas": [
+      "100% das compras com custo informado."
+    ]
+  },
+  "dados": {
+    "models": [
+      "EmbEntry",
+      "EmbProduct",
+      "EmbSupplier",
+      "EmbControl"
+    ],
+    "prisma": "model EmbControl {\n  slot      Int           @id // 1 | 2 | 3  → Modulo.EMB_1..3\n  nome      String        @db.VarChar(40) // renomeável pelo master\n  products  EmbProduct[]\n  suppliers EmbSupplier[]\n  entries   EmbEntry[]\n  exits     EmbExit[]\n}\n\nmodel EmbProduct {\n  id        String        @id @default(cuid())\n  slot      Int\n  control   EmbControl    @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  nome      String        @db.VarChar(80)\n  codigo    String?       @db.VarChar(40)\n  unidade   String        @default(\"UN\") @db.VarChar(10)\n  minimo    Decimal       @default(0) @db.Decimal(14, 3) // estoque mínimo\n  createdAt DateTime      @default(now())\n  updatedAt DateTime      @updatedAt\n  entries   EmbEntry[]\n  exitItems EmbExitItem[]\n\n  @@unique([slot, nome])\n}\n\nmodel EmbSupplier {\n  id        String      @id @default(cuid())\n  slot      Int\n  control   EmbControl  @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  empresa   String      @db.VarChar(120)\n  telefone  String?     @db.VarChar(30)\n  email     String?     @db.VarChar(120)\n  createdAt DateTime    @default(now())\n  updatedAt DateTime    @updatedAt\n  entries   EmbEntry[]\n\n  @@unique([slot, empresa])\n}\n\nmodel EmbEntry {\n  id          String       @id @default(cuid())\n  slot        Int\n  control     EmbControl   @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  data        DateTime     @db.Date\n  responsavel String?      @db.VarChar(80)\n  productId   String\n  product     EmbProduct   @relation(fields: [productId], references: [id])\n  supplierId  String?\n  supplier    EmbSupplier? @relation(fields: [supplierId], references: [id])\n  quantidade  Decimal      @db.Decimal(14, 3)\n  custo       Decimal?     @db.Decimal(14, 2) // custo unitário\n  userName    String?\n  createdAt   DateTime     @default(now())\n\n  @@index([slot, data])\n}",
+    "operacoes": [
+      "embEntry.create({ data: { slot, data, productId, supplierId, quantidade, custo, userName } })",
+      "embEntry.findMany({ where: { slot, data: { gte, lte } }, include: { product, supplier }, orderBy: { data: \"desc\" } })",
+      "embEntry.delete"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/embalagens/slot/entradas\"] --> B[\"Nova entrada\"]\n  B --> C{\"Fornecedor informado?\"}\n  C -->|\"Sim\"| D[\"Compra: quantidade maior que 0\"]\n  C -->|\"Não\"| E[\"Ajuste: quantidade positiva ou negativa\"]\n  D --> F[\"Registrar\"]\n  E --> F\n  F --> G{\"Válido?\"}\n  G -->|\"Não\"| H[\"Erros\"]\n  G -->|\"Sim\"| I[\"Salvar e limpar formulário mantendo data\"]\n  I --> J[\"Tabela de entradas atualizada\"]\n  J --> K[\"Excluir\"] --> L[\"Confirmar\"] --> J"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "layout.input-min-height",
+        "valor": "43px"
+      },
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      },
+      {
+        "token": "typography.hint",
+        "valor": "size: 11px, weight: 400, color: text-muted"
+      },
+      {
+        "token": "typography.table",
+        "valor": "size: 12px"
+      }
+    ]
+  },
+  "layout": [
+    "StepPanel 1 com grade de 3 colunas; dica abaixo de Fornecedor.",
+    "StepPanel 2 com FilterBar (2fr 1fr 1fr auto) e DataTable."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell; eyebrow e título mostram o nome do controle ativo"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Form",
+      "uso": "Nova entrada"
+    },
+    {
+      "nome": "Select",
+      "uso": "Produto, Fornecedor"
+    },
+    {
+      "nome": "Input type=number",
+      "uso": "Quantidade"
+    },
+    {
+      "nome": "MoneyInput",
+      "uso": "Custo unitário"
+    },
+    {
+      "nome": "DateField",
+      "uso": "Data e filtros"
+    },
+    {
+      "nome": "DataTable",
+      "uso": "Entradas registradas"
+    },
+    {
+      "nome": "AlertDialog",
+      "uso": "Excluir"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Controle de Estoque"
+    },
+    {
+      "lucide": "CirclePlus",
+      "svg": "circle-plus",
+      "uso": "Menu · Entradas"
+    },
+    {
+      "lucide": "CircleMinus",
+      "svg": "circle-minus",
+      "uso": "Menu · Saídas"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Produtos"
+    },
+    {
+      "lucide": "Building2",
+      "svg": "building-2",
+      "uso": "Menu · Fornecedores"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "Snowflake",
+      "svg": "snowflake",
+      "uso": "Marca do controle Isopor (slot 1)"
+    },
+    {
+      "lucide": "Package",
+      "svg": "package",
+      "uso": "Marca do controle Caixa (slot 2)"
+    },
+    {
+      "lucide": "Tag",
+      "svg": "tag",
+      "uso": "Marca do controle Fita/Etiqueta (slot 3)"
+    },
+    {
+      "lucide": "ShoppingCart",
+      "svg": "shopping-cart",
+      "uso": "Compra"
+    },
+    {
+      "lucide": "Scale",
+      "svg": "scale",
+      "uso": "Ajuste de saldo"
+    },
+    {
+      "lucide": "Trash2",
+      "svg": "trash-2",
+      "uso": "Excluir"
+    },
+    {
+      "lucide": "Search",
+      "svg": "search",
+      "uso": "Pesquisar"
+    }
+  ],
+  "copy": {
+    "titulo": "Entradas",
+    "subtitulo": "Lance cada compra com fornecedor, quantidade e custo. Ajustes de saldo entram aqui sem fornecedor.",
+    "ctas": [
+      "Registrar entrada",
+      "Limpar"
+    ],
+    "campos": [
+      [
+        "Fornecedor (dica)",
+        "Sem fornecedor = ajuste de saldo. Para retirar do saldo, use quantidade negativa."
+      ],
+      [
+        "Custo unitário",
+        "placeholder \"0,00\""
+      ],
+      [
+        "Pesquisar",
+        "placeholder \"Produto, fornecedor ou responsável\""
+      ]
+    ],
+    "vazio": "Nenhuma entrada no período.",
+    "sucesso": [
+      "Entrada registrada.",
+      "Ajuste de saldo registrado."
+    ],
+    "erros": [
+      "Escolha o produto.",
+      "Informe a quantidade.",
+      "Compra precisa de quantidade maior que zero."
+    ],
+    "confirmacoes": [
+      "Excluir a entrada de {qtd} {unidade} de {produto} em {data}?"
+    ]
+  },
+  "microInteracoes": [
+    "Sem fornecedor, aparece chip \"Ajuste de saldo\" ao lado do botão.",
+    "Total calculado ao vivo abaixo do custo.",
+    "Após registrar, foco volta ao Produto."
+  ],
+  "qa": {
+    "especificos": [
+      "Ajuste negativo aceito só sem fornecedor.",
+      "Total do rodapé = soma das linhas filtradas.",
+      "Produto pré-selecionado via ?produto=."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Regra clara entre compra e ajuste."
+      },
+      {
+        "heuristica": "Eficiência",
+        "aplicacao": "Formulário mantém a data e foca no produto."
+      },
+      {
+        "heuristica": "Visibilidade",
+        "aplicacao": "Total ao vivo."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

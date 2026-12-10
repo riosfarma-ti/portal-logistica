@@ -1,0 +1,302 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "nfd-dashboard",
+  "modulo": "nfd",
+  "moduloNome": "Devolução a fornecedores (NFD)",
+  "rota": "/nfd",
+  "acesso": "Usuário com módulo NFD ou master",
+  "navegacao": "▦ Dashboard",
+  "prd": {
+    "titulo": "Visão geral (NFD)",
+    "eyebrow": "PAINEL OPERACIONAL",
+    "descricao": "Acompanhe cada devolução a fornecedores, do registro à coleta.",
+    "objetivo": "Dar a situação atual das devoluções a fornecedores em uma tela: totais, em andamento, distribuição por status e motivo, e as ocorrências mais antigas ainda abertas.",
+    "problema": "Devoluções paradas (aguardando autorização ou coleta) geram perda financeira e não eram visíveis sem abrir a planilha.",
+    "usuarios": [
+      "Analista de devoluções",
+      "Encarregado de logística",
+      "Gestor"
+    ],
+    "requisitos": [
+      "MetricGrid: Total de ocorrências, Em andamento (status não final), Valor devolvido (soma de returnValue) com nota de período.",
+      "Card \"Status das ocorrências — Situação atual\": barras horizontais com quantidade e % por status, na ordem cadastrada.",
+      "HeroPanel \"Uma NFO. Todo o histórico.\" com botão \"Consultar ocorrências →\" para /nfd/ocorrencias.",
+      "Card \"Motivos das ocorrências — Todas as ocorrências\": ranking por motivo.",
+      "Card \"Mais antigas em andamento\": 5 ocorrências não finais com maior tempo desde openedAt, mostrando NFO, fornecedor, status e dias em aberto; botão \"Ver todas →\".",
+      "Botão \"+ Nova ocorrência\" no cabeçalho.",
+      "Alerta de armazenamento (StorageAlert) quando a gravação falhar."
+    ],
+    "regras": [
+      "\"Em andamento\" = status com final=false.",
+      "Dias em aberto = hoje − openedAt.",
+      "Clicar em uma barra de status abre a lista já filtrada por aquele status."
+    ],
+    "metricas": [
+      "Redução do tempo médio em aberto das ocorrências.",
+      "Uso diário do painel pela equipe."
+    ]
+  },
+  "dados": {
+    "models": [
+      "NfdOccurrence",
+      "NfdReason",
+      "NfdStatus",
+      "NfdHistory"
+    ],
+    "prisma": "model NfdReason {\n  id          String          @id @default(cuid())\n  nome        String          @unique @db.VarChar(60)\n  ordem       Int             @default(0)\n  occurrences NfdOccurrence[]\n}\n\nmodel NfdStatus {\n  id          String          @id @default(cuid())\n  nome        String          @unique @db.VarChar(60)\n  final       Boolean         @default(false) // \"Conclui a NFD\"\n  ordem       Int             @default(0)     // ordem 0 = status inicial\n  occurrences NfdOccurrence[]\n}\n\nmodel NfdOccurrence {\n  id          String       @id @default(cuid())\n  nfo         String       @db.VarChar(120) // várias NFO separadas por \"/\"\n  fornecedor  String       @db.VarChar(120) // campo \"lab\" no protótipo\n  reasonId    String\n  reason      NfdReason    @relation(fields: [reasonId], references: [id])\n  statusId    String\n  status      NfdStatus    @relation(fields: [statusId], references: [id])\n  openedAt    DateTime     @db.Date\n  cte         String?      @db.VarChar(60)\n  carrier     String?      @db.VarChar(120)\n  nfd         String?      @db.VarChar(60)\n  nfdIssuedAt DateTime?    @db.Date\n  collectedAt DateTime?    @db.Date\n  nfdValue    Decimal?     @db.Decimal(14, 2)\n  returnValue Decimal?     @db.Decimal(14, 2)\n  createdAt   DateTime     @default(now())\n  updatedAt   DateTime     @updatedAt\n  history     NfdHistory[]\n\n  @@index([statusId])\n  @@index([reasonId])\n  @@index([openedAt])\n  @@index([fornecedor])\n}\n\nmodel NfdHistory {\n  id           String        @id @default(cuid())\n  occurrenceId String\n  occurrence   NfdOccurrence @relation(fields: [occurrenceId], references: [id], onDelete: Cascade)\n  at           DateTime      @default(now())\n  type         String        @db.VarChar(40) // Criação | Status | Edição | Importação\n  message      String\n  userName     String?\n\n  @@index([occurrenceId, at])\n}",
+    "operacoes": [
+      "prisma.nfdOccurrence.groupBy({ by: [\"statusId\"], _count: true })",
+      "prisma.nfdOccurrence.groupBy({ by: [\"reasonId\"], _count: true })",
+      "prisma.nfdOccurrence.aggregate({ _sum: { returnValue: true } })",
+      "prisma.nfdOccurrence.findMany({ where: { status: { final: false } }, orderBy: { openedAt: \"asc\" }, take: 5 })"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/nfd Dashboard\"] --> B[\"Métricas\"]\n  A --> C[\"Status das ocorrências\"]\n  A --> D[\"Motivos das ocorrências\"]\n  A --> E[\"Mais antigas em andamento\"]\n  C -->|\"clique em um status\"| F[\"/nfd/ocorrencias?status=...\"]\n  E -->|\"clique na linha\"| G[\"Dialog Detalhes da ocorrência\"]\n  E -->|\"Ver todas\"| H[\"Lista: abertas, mais antigas primeiro\"]\n  A -->|\"+ Nova ocorrência\"| I[\"/nfd/nova\"]\n  A -->|\"Consultar ocorrências\"| F"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "typography.metric",
+        "valor": "size: 32px, lineHeight: 1.2, weight: 700, color: brand.primary"
+      },
+      {
+        "token": "color.brand.tint-100",
+        "valor": "#fff1e3"
+      },
+      {
+        "token": "color.feedback.warning-bg",
+        "valor": "#fff0df"
+      },
+      {
+        "token": "color.feedback.warning-fg",
+        "valor": "#98500b"
+      },
+      {
+        "token": "color.chart.series",
+        "valor": "bg #d9620a · fg #087564"
+      },
+      {
+        "token": "shadow.card-home",
+        "valor": "0 10px 30px #b8520a14"
+      }
+    ]
+  },
+  "layout": [
+    "PageHeader com botão primário à direita.",
+    "MetricGrid de 3 colunas.",
+    "Linha 2: Status (2/3) + HeroPanel laranja (1/3).",
+    "Linha 3: Motivos (1/2) + Mais antigas (1/2)."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell com o menu do módulo NFD"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts de sucesso e erro"
+    },
+    {
+      "nome": "Card",
+      "uso": "MetricCard, painéis"
+    },
+    {
+      "nome": "BarList (custom)",
+      "uso": "Status e motivos com barra proporcional"
+    },
+    {
+      "nome": "Table",
+      "uso": "Mais antigas em andamento"
+    },
+    {
+      "nome": "Badge",
+      "uso": "Status"
+    },
+    {
+      "nome": "Button",
+      "uso": "Nova ocorrência, Consultar, Ver todas"
+    },
+    {
+      "nome": "Alert",
+      "uso": "StorageAlert"
+    },
+    {
+      "nome": "Skeleton",
+      "uso": "Carregamento"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Dashboard"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Nova Ocorrência"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Acompanhamento de NFD"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Gráficos e Indicadores"
+    },
+    {
+      "lucide": "Settings2",
+      "svg": "settings-2",
+      "uso": "Menu · Motivos e Status"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "PackageX",
+      "svg": "package-x",
+      "uso": "Marca do módulo"
+    },
+    {
+      "lucide": "ArrowRight",
+      "svg": "arrow-right",
+      "uso": "Ver todas / Consultar"
+    },
+    {
+      "lucide": "Clock",
+      "svg": "clock",
+      "uso": "Dias em aberto"
+    },
+    {
+      "lucide": "CircleDollarSign",
+      "svg": "circle-dollar-sign",
+      "uso": "Métrica de valor"
+    }
+  ],
+  "copy": {
+    "titulo": "Visão geral",
+    "subtitulo": "Acompanhe cada devolução a fornecedores, do registro à coleta.",
+    "ctas": [
+      "+ Nova ocorrência",
+      "Consultar ocorrências →",
+      "Ver todas →"
+    ],
+    "campos": [
+      [
+        "HeroPanel",
+        "CONTROLE DE PONTA A PONTA · \"Uma NFO. Todo o histórico.\" · \"Consulte NFD, coleta, transportadora e alterações de status em um só lugar.\""
+      ]
+    ],
+    "vazio": "Nenhuma ocorrência registrada ainda. Comece pela nota fiscal de origem."
+  },
+  "microInteracoes": [
+    "Barras animam de 0 até o valor (300ms, desligado com reduced-motion).",
+    "Hover numa barra mostra tooltip \"12 ocorrências · 8%\".",
+    "Linha das mais antigas com >30 dias ganha fundo #fff7f0."
+  ],
+  "qa": {
+    "especificos": [
+      "Soma das barras de status = total de ocorrências.",
+      "Status final não aparece em \"Mais antigas em andamento\".",
+      "Clique em status leva à lista com o filtro aplicado.",
+      "Valor exibido em R$ pt-BR."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Visibilidade do status do sistema",
+        "aplicacao": "Situação atual de todas as NFD em uma tela."
+      },
+      {
+        "heuristica": "Reconhecer em vez de lembrar",
+        "aplicacao": "Atalhos para a lista já filtrada."
+      },
+      {
+        "heuristica": "Estética minimalista",
+        "aplicacao": "Somente 3 métricas e 3 blocos."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

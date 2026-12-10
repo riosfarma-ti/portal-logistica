@@ -1,0 +1,332 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "ag-novo",
+  "modulo": "ag",
+  "moduloNome": "Agendamento de recebimento",
+  "rota": "/agendamento/novo  (edição: /agendamento/[id]/editar)",
+  "acesso": "Usuário com módulo AG ou master",
+  "navegacao": "＋ Novo agendamento",
+  "prd": {
+    "titulo": "Novo agendamento",
+    "eyebrow": "AGENDAMENTO DE ENTREGA",
+    "descricao": "Preencha os dados da entrega e das notas. Os dados do recebimento podem ser completados na chegada da carga.",
+    "objetivo": "Criar ou editar um agendamento com notas fiscais, volumes, dados do recebimento e anexos.",
+    "problema": "Informações de NF e volume chegavam por e-mail/WhatsApp e se perdiam.",
+    "usuarios": [
+      "Compras / agendador",
+      "Recebimento (completa na chegada)"
+    ],
+    "requisitos": [
+      "Seção \"Dados da Entrega\": Solicitação de Agendamento* (data), Agendamento* (data e hora), Transportadora*, Laboratório*.",
+      "Seção \"Dados da Nota Fiscal\": linhas repetíveis (NF*, Volumes, Peso KG, remover) + \"+ Adicionar nota fiscal\"; totais Total NF* (auto), Total de Volumes* (soma, editável), Peso total (KG).",
+      "Seção \"Dados do Recebimento\": Hora de chegada, Data do Recebimento, Motorista, Placa, Status, Conhecimento (textarea, um por linha).",
+      "Seção \"Anexos\": múltiplos arquivos, lista com nome, tamanho e remover.",
+      "Cancelar / Salvar agendamento."
+    ],
+    "regras": [
+      "Total NF = quantidade de linhas com NF preenchida.",
+      "Total de volumes = soma dos volumes das notas (dica \"Soma dos volumes das notas.\").",
+      "Placa em maiúsculas, formato Mercosul ABC1D23 ou antigo ABC1234.",
+      "Status Concluído sem Data do Recebimento preenche agora.",
+      "NF duplicada no mesmo agendamento é bloqueada; NF já agendada em outro dia gera aviso.",
+      "Anexos até 10 MB cada; PDF, imagens, XML."
+    ],
+    "metricas": [
+      "Agendamentos com NF e volume completos ≥ 95%."
+    ]
+  },
+  "dados": {
+    "models": [
+      "AgSchedule",
+      "AgInvoice",
+      "AgAttachment",
+      "AgLab",
+      "AgCarrier"
+    ],
+    "prisma": "enum AgStatus {\n  AGUARDANDO_CHEGADA\n  EM_RECEBIMENTO\n  CONCLUIDO\n  REAGENDADO\n  NAO_COMPARECEU\n  CANCELADO\n  SEM_STATUS\n}\n\nmodel AgLab {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20) // nome da cor da paleta (ex.: \"Azul claro\")\n  schedules AgSchedule[]\n}\n\nmodel AgCarrier {\n  id        String       @id @default(cuid())\n  nome      String       @unique @db.VarChar(80)\n  cor       String       @db.VarChar(20)\n  schedules AgSchedule[]\n}\n\nmodel AgSchedule {\n  id           String         @id @default(cuid())\n  solicitacao  DateTime       @db.Date\n  agendamento  DateTime       // data + hora agendada\n  labId        String\n  lab          AgLab          @relation(fields: [labId], references: [id])\n  carrierId    String\n  carrier      AgCarrier      @relation(fields: [carrierId], references: [id])\n  totalNF      Int\n  totalVol     Decimal        @db.Decimal(12, 2)\n  pesoTotalKg  Decimal?       @db.Decimal(12, 3)\n  chegada      DateTime?\n  recebimento  DateTime?      // preenchido automaticamente ao concluir\n  motorista    String?        @db.VarChar(80)\n  placa        String?        @db.VarChar(10) // maiúsculas, ex. ABC 1D23\n  conhecimento String?        // CT-e, um por linha\n  status       AgStatus       @default(AGUARDANDO_CHEGADA)\n  userName     String?\n  importado    Boolean        @default(false)\n  createdAt    DateTime       @default(now())\n  updatedAt    DateTime       @updatedAt\n  nfs          AgInvoice[]\n  anexos       AgAttachment[]\n\n  @@index([agendamento])\n  @@index([status])\n}\n\nmodel AgInvoice {\n  id         String     @id @default(cuid())\n  scheduleId String\n  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)\n  nf         String     @db.VarChar(40)\n  volumes    Decimal?   @db.Decimal(12, 2)\n  pesoKg     Decimal?   @db.Decimal(12, 3)\n}\n\nmodel AgAttachment {\n  id         String     @id @default(cuid())\n  scheduleId String\n  schedule   AgSchedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)\n  fileName   String\n  mimeType   String\n  sizeBytes  Int\n  storageKey String     // objeto no storage (S3/disco); o protótipo guarda base64\n  createdAt  DateTime   @default(now())\n}",
+    "operacoes": [
+      "agSchedule.create({ data: { ..., nfs: { create: [...] }, anexos: { create: [...] } } })",
+      "upload de anexo para storage → storageKey",
+      "agInvoice.findFirst({ where: { nf } }) para aviso de duplicidade"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"/agendamento/novo\"] --> B[\"Dados da Entrega\"]\n  B --> C[\"Notas fiscais: adicionar linhas\"]\n  C --> D[\"Totais calculados\"]\n  D --> E{\"Carga já chegou?\"}\n  E -->|\"Sim\"| F[\"Dados do Recebimento\"]\n  E -->|\"Não\"| G[\"Deixar recebimento em branco\"]\n  F --> H[\"Anexos\"]\n  G --> H\n  H --> I[\"Salvar agendamento\"]\n  I --> J{\"Válido?\"}\n  J -->|\"Não\"| K[\"Erros por seção\"]\n  J -->|\"NF já agendada\"| L[\"Aviso com link\"]\n  J -->|\"Sim\"| M[\"Salvar e voltar à Agenda no dia do agendamento\"]"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.neutral.surface-2",
+        "valor": "#fdf9f5"
+      },
+      {
+        "token": "color.feedback.required",
+        "valor": "#c0392b"
+      },
+      {
+        "token": "layout.input-min-height",
+        "valor": "43px"
+      },
+      {
+        "token": "typography.hint",
+        "valor": "size: 11px, weight: 400, color: text-muted"
+      },
+      {
+        "token": "radius.lg",
+        "valor": "10px"
+      }
+    ]
+  },
+  "layout": [
+    "Panel único com seções separadas por borda superior (ag-sec).",
+    "Dados da Entrega em grade de 4 colunas.",
+    "Linhas de NF em grade 2fr 1fr 1fr auto, fundo #fdf9f5.",
+    "Recebimento em grade de 3 colunas; anexos em lista."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell do módulo Agendamento (tag \"PILOTO\")"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Form + useFieldArray",
+      "uso": "Linhas de NF"
+    },
+    {
+      "nome": "Input type=datetime-local",
+      "uso": "Agendamento, chegada, recebimento"
+    },
+    {
+      "nome": "Select",
+      "uso": "Transportadora, Laboratório, Status (com cor)"
+    },
+    {
+      "nome": "Textarea",
+      "uso": "Conhecimento"
+    },
+    {
+      "nome": "Input type=file multiple",
+      "uso": "Anexos"
+    },
+    {
+      "nome": "Alert",
+      "uso": "NF já agendada"
+    },
+    {
+      "nome": "Button",
+      "uso": "Adicionar NF, remover, salvar"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "CalendarDays",
+      "svg": "calendar-days",
+      "uso": "Menu · Agenda"
+    },
+    {
+      "lucide": "Plus",
+      "svg": "plus",
+      "uso": "Menu · Novo agendamento"
+    },
+    {
+      "lucide": "ChartColumn",
+      "svg": "chart-column",
+      "uso": "Menu · Indicadores"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Laboratórios e Transportadoras"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "FileText",
+      "svg": "file-text",
+      "uso": "Nota fiscal"
+    },
+    {
+      "lucide": "Boxes",
+      "svg": "boxes",
+      "uso": "Volumes"
+    },
+    {
+      "lucide": "Weight",
+      "svg": "weight",
+      "uso": "Peso"
+    },
+    {
+      "lucide": "Truck",
+      "svg": "truck",
+      "uso": "Transportadora"
+    },
+    {
+      "lucide": "FlaskConical",
+      "svg": "flask-conical",
+      "uso": "Laboratório"
+    },
+    {
+      "lucide": "UserRound",
+      "svg": "user-round",
+      "uso": "Motorista"
+    },
+    {
+      "lucide": "Paperclip",
+      "svg": "paperclip",
+      "uso": "Anexos"
+    },
+    {
+      "lucide": "X",
+      "svg": "x",
+      "uso": "Remover linha/anexo"
+    }
+  ],
+  "copy": {
+    "titulo": "Novo agendamento (edição: \"Editar agendamento\")",
+    "subtitulo": "Preencha os dados da entrega e das notas. Os dados do recebimento podem ser completados na chegada da carga.",
+    "ctas": [
+      "+ Adicionar nota fiscal",
+      "Cancelar",
+      "Salvar agendamento"
+    ],
+    "campos": [
+      [
+        "Total de Volumes",
+        "dica \"Soma dos volumes das notas.\""
+      ],
+      [
+        "Placa",
+        "placeholder \"ABC 1D23\""
+      ],
+      [
+        "Conhecimento",
+        "um por linha"
+      ]
+    ],
+    "sucesso": [
+      "Agendamento salvo para {data} às {hora}."
+    ],
+    "erros": [
+      "Informe a data da solicitação.",
+      "Informe data e hora do agendamento.",
+      "Escolha a transportadora.",
+      "Escolha o laboratório.",
+      "Adicione pelo menos uma nota fiscal.",
+      "A NF {nf} aparece duas vezes.",
+      "Arquivo acima de 10 MB."
+    ]
+  },
+  "microInteracoes": [
+    "Nova linha de NF foca no campo NF.",
+    "Totais recalculam ao vivo com leve destaque.",
+    "Enter em uma linha de NF cria a próxima.",
+    "Anexo mostra barra de progresso de upload."
+  ],
+  "qa": {
+    "especificos": [
+      "Total NF acompanha as linhas.",
+      "Placa salva em maiúsculas.",
+      "Concluído preenche recebimento.",
+      "Remover anexo na edição apaga do storage ao salvar."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Totais automáticos e NF duplicada bloqueada."
+      },
+      {
+        "heuristica": "Flexibilidade",
+        "aplicacao": "Recebimento pode ser completado depois."
+      },
+      {
+        "heuristica": "Correspondência com o mundo real",
+        "aplicacao": "Seções seguem o documento de agendamento."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}

@@ -1,0 +1,326 @@
+{
+  "$schema": "../../_templates/pagina.schema.json",
+  "id": "emb-estoque",
+  "modulo": "emb",
+  "moduloNome": "Controle de embalagens (Isopor · Caixa · Fita/Etiqueta)",
+  "rota": "/embalagens/[slot]",
+  "acesso": "Usuário com o módulo EMB_1, EMB_2 ou EMB_3 correspondente, ou master",
+  "navegacao": "▦ Controle de Estoque",
+  "prd": {
+    "titulo": "Controle de Estoque (Embalagens)",
+    "eyebrow": "CONTROLE DE EMBALAGENS · {NOME DO CONTROLE}",
+    "descricao": "Saldo restante de cada produto e situação em relação ao estoque mínimo.",
+    "objetivo": "Mostrar o saldo de cada embalagem (entradas − saídas), alertar estoque perigoso e zerado e o valor em estoque.",
+    "problema": "Falta de isopor, caixa ou fita para no meio da separação; compras eram feitas tarde.",
+    "usuarios": [
+      "Encarregado de expedição",
+      "Compras"
+    ],
+    "requisitos": [
+      "Todas as consultas filtram por `slot` (1, 2 ou 3) vindo da rota `/embalagens/[slot]`; o acesso exige o módulo EMB_{slot}.",
+      "Métricas: Produtos cadastrados, Sem estoque, Estoque perigoso, Valor em estoque.",
+      "Tabela \"Saldo por produto — Saldo = entradas − saídas\": Produto, Código, Unid., Entradas, Saídas, Saldo, Mínimo, Nível (barra), Situação (badge), Custo médio.",
+      "Filtros: Pesquisar (produto ou código), Situação (Todas/Sem estoque/Estoque perigoso/Normal), Limpar.",
+      "Botão \"+ Nova entrada\" leva a Entradas com o produto pré-selecionado quando vem de uma linha."
+    ],
+    "regras": [
+      "Saldo = Σ entradas.quantidade − Σ saidaItens.quantidade.",
+      "Situação: Sem estoque se saldo ≤ 0; Estoque perigoso se saldo ≤ mínimo; senão Normal.",
+      "Custo médio = Σ(qtd × custo) / Σ qtd das entradas com custo.",
+      "Valor em estoque = Σ max(saldo, 0) × custo médio.",
+      "Nível = saldo / (mínimo × 2), limitado a 100%."
+    ],
+    "metricas": [
+      "Zero rupturas de embalagem no mês.",
+      "Itens em estoque perigoso tratados em até 2 dias."
+    ]
+  },
+  "dados": {
+    "models": [
+      "EmbControl",
+      "EmbProduct",
+      "EmbSupplier",
+      "EmbEntry",
+      "EmbExit",
+      "EmbExitItem"
+    ],
+    "prisma": "model EmbControl {\n  slot      Int           @id // 1 | 2 | 3  → Modulo.EMB_1..3\n  nome      String        @db.VarChar(40) // renomeável pelo master\n  products  EmbProduct[]\n  suppliers EmbSupplier[]\n  entries   EmbEntry[]\n  exits     EmbExit[]\n}\n\nmodel EmbProduct {\n  id        String        @id @default(cuid())\n  slot      Int\n  control   EmbControl    @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  nome      String        @db.VarChar(80)\n  codigo    String?       @db.VarChar(40)\n  unidade   String        @default(\"UN\") @db.VarChar(10)\n  minimo    Decimal       @default(0) @db.Decimal(14, 3) // estoque mínimo\n  createdAt DateTime      @default(now())\n  updatedAt DateTime      @updatedAt\n  entries   EmbEntry[]\n  exitItems EmbExitItem[]\n\n  @@unique([slot, nome])\n}\n\nmodel EmbSupplier {\n  id        String      @id @default(cuid())\n  slot      Int\n  control   EmbControl  @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  empresa   String      @db.VarChar(120)\n  telefone  String?     @db.VarChar(30)\n  email     String?     @db.VarChar(120)\n  createdAt DateTime    @default(now())\n  updatedAt DateTime    @updatedAt\n  entries   EmbEntry[]\n\n  @@unique([slot, empresa])\n}\n\nmodel EmbEntry {\n  id          String       @id @default(cuid())\n  slot        Int\n  control     EmbControl   @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  data        DateTime     @db.Date\n  responsavel String?      @db.VarChar(80)\n  productId   String\n  product     EmbProduct   @relation(fields: [productId], references: [id])\n  supplierId  String?\n  supplier    EmbSupplier? @relation(fields: [supplierId], references: [id])\n  quantidade  Decimal      @db.Decimal(14, 3)\n  custo       Decimal?     @db.Decimal(14, 2) // custo unitário\n  userName    String?\n  createdAt   DateTime     @default(now())\n\n  @@index([slot, data])\n}\n\nenum EmbExitTipo {\n  NORMAL\n  ISOPOR // baixa isopor + bateria na mesma saída\n}\n\nmodel EmbExit {\n  id          String        @id @default(cuid())\n  slot        Int\n  control     EmbControl    @relation(fields: [slot], references: [slot], onDelete: Cascade)\n  tipo        EmbExitTipo   @default(NORMAL)\n  data        DateTime      @db.Date\n  responsavel String?       @db.VarChar(80)\n  regiao      String?       @db.VarChar(60)\n  picking     String?       @db.VarChar(60)\n  userName    String?\n  createdAt   DateTime      @default(now())\n  itens       EmbExitItem[]\n\n  @@index([slot, data])\n}\n\nmodel EmbExitItem {\n  id         String     @id @default(cuid())\n  exitId     String\n  exit       EmbExit    @relation(fields: [exitId], references: [id], onDelete: Cascade)\n  productId  String\n  product    EmbProduct @relation(fields: [productId], references: [id])\n  quantidade Decimal    @db.Decimal(14, 3)\n}",
+    "operacoes": [
+      "embEntry.groupBy({ by: [\"productId\"], where: { slot }, _sum: { quantidade: true } })",
+      "embExitItem.groupBy({ by: [\"productId\"], where: { exit: { slot } }, _sum: { quantidade: true } })",
+      "Cálculo de situação no servidor (view ou função SQL)"
+    ]
+  },
+  "fluxoUX": {
+    "mermaid": "flowchart TD\n  A[\"Home: card do controle\"] --> B[\"/embalagens/slot\"]\n  B --> C[\"Métricas\"]\n  B --> D[\"Tabela de saldo\"]\n  C -->|\"clique em Sem estoque ou Estoque perigoso\"| E[\"Filtrar tabela pela situação\"]\n  D -->|\"linha\"| F[\"/embalagens/slot/entradas?produto=id\"]\n  B -->|\"+ Nova entrada\"| F"
+  },
+  "designTokens": {
+    "globais": [
+      {
+        "token": "color.neutral.background",
+        "valor": "#faf7f4"
+      },
+      {
+        "token": "color.neutral.surface",
+        "valor": "#ffffff"
+      },
+      {
+        "token": "color.neutral.border",
+        "valor": "#eee4da"
+      },
+      {
+        "token": "color.neutral.text",
+        "valor": "#2b2118"
+      },
+      {
+        "token": "color.neutral.text-muted",
+        "valor": "#75685c"
+      },
+      {
+        "token": "color.brand.primary",
+        "valor": "#d9620a"
+      },
+      {
+        "token": "color.brand.primary-hover",
+        "valor": "#b8520a"
+      },
+      {
+        "token": "color.brand.accent",
+        "valor": "#f58220"
+      },
+      {
+        "token": "color.brand.focus",
+        "valor": "#ed9c48"
+      },
+      {
+        "token": "typography.font-family",
+        "valor": "'Segoe UI', Arial, sans-serif"
+      },
+      {
+        "token": "typography.h1",
+        "valor": "size: 30px, lineHeight: 1.2, weight: 700, letterSpacing: -0.7px"
+      },
+      {
+        "token": "typography.eyebrow",
+        "valor": "size: 10px, weight: 700, letterSpacing: 1.7px, transform: uppercase, color: text-muted"
+      },
+      {
+        "token": "radius.xl",
+        "valor": "14px"
+      },
+      {
+        "token": "layout.sidebar-width",
+        "valor": "250px"
+      },
+      {
+        "token": "layout.header-height",
+        "valor": "84px"
+      },
+      {
+        "token": "layout.main-padding",
+        "valor": "34px 36px"
+      }
+    ],
+    "pagina": [
+      {
+        "token": "color.feedback.danger-bg",
+        "valor": "#fde8e8"
+      },
+      {
+        "token": "color.feedback.danger-fg",
+        "valor": "#a62727"
+      },
+      {
+        "token": "color.feedback.warning-bg",
+        "valor": "#fff0df"
+      },
+      {
+        "token": "color.feedback.warning-fg",
+        "valor": "#98500b"
+      },
+      {
+        "token": "color.feedback.success-bg",
+        "valor": "#e4f4ef"
+      },
+      {
+        "token": "color.feedback.success-fg",
+        "valor": "#096653"
+      },
+      {
+        "token": "typography.metric",
+        "valor": "size: 32px, lineHeight: 1.2, weight: 700, color: brand.primary"
+      }
+    ]
+  },
+  "layout": [
+    "MetricGrid de 4 (métricas clicáveis).",
+    "Panel com FilterBar (2fr 1fr auto) e DataTable."
+  ],
+  "componentes": [
+    {
+      "nome": "Sidebar",
+      "uso": "AppShell; eyebrow e título mostram o nome do controle ativo"
+    },
+    {
+      "nome": "Sonner",
+      "uso": "Toasts"
+    },
+    {
+      "nome": "Card",
+      "uso": "MetricCard clicável"
+    },
+    {
+      "nome": "DataTable",
+      "uso": "Saldo por produto"
+    },
+    {
+      "nome": "Progress",
+      "uso": "Nível"
+    },
+    {
+      "nome": "Badge",
+      "uso": "Situação"
+    },
+    {
+      "nome": "Input",
+      "uso": "Pesquisar"
+    },
+    {
+      "nome": "Select",
+      "uso": "Situação"
+    }
+  ],
+  "icones": [
+    {
+      "lucide": "LayoutDashboard",
+      "svg": "layout-dashboard",
+      "uso": "Menu · Controle de Estoque"
+    },
+    {
+      "lucide": "CirclePlus",
+      "svg": "circle-plus",
+      "uso": "Menu · Entradas"
+    },
+    {
+      "lucide": "CircleMinus",
+      "svg": "circle-minus",
+      "uso": "Menu · Saídas"
+    },
+    {
+      "lucide": "ListChecks",
+      "svg": "list-checks",
+      "uso": "Menu · Produtos"
+    },
+    {
+      "lucide": "Building2",
+      "svg": "building-2",
+      "uso": "Menu · Fornecedores"
+    },
+    {
+      "lucide": "DatabaseBackup",
+      "svg": "database-backup",
+      "uso": "Menu · Backup e Dados"
+    },
+    {
+      "lucide": "Snowflake",
+      "svg": "snowflake",
+      "uso": "Marca do controle Isopor (slot 1)"
+    },
+    {
+      "lucide": "Package",
+      "svg": "package",
+      "uso": "Marca do controle Caixa (slot 2)"
+    },
+    {
+      "lucide": "Tag",
+      "svg": "tag",
+      "uso": "Marca do controle Fita/Etiqueta (slot 3)"
+    },
+    {
+      "lucide": "PackageX",
+      "svg": "package-x",
+      "uso": "Sem estoque"
+    },
+    {
+      "lucide": "TriangleAlert",
+      "svg": "triangle-alert",
+      "uso": "Estoque perigoso"
+    },
+    {
+      "lucide": "CircleCheck",
+      "svg": "circle-check",
+      "uso": "Normal"
+    },
+    {
+      "lucide": "CircleDollarSign",
+      "svg": "circle-dollar-sign",
+      "uso": "Valor em estoque"
+    },
+    {
+      "lucide": "Search",
+      "svg": "search",
+      "uso": "Pesquisar"
+    }
+  ],
+  "copy": {
+    "titulo": "Controle de Estoque",
+    "subtitulo": "Saldo restante de cada produto e situação em relação ao estoque mínimo.",
+    "ctas": [
+      "+ Nova entrada",
+      "Limpar"
+    ],
+    "campos": [
+      [
+        "Panel",
+        "Saldo por produto · Saldo = entradas − saídas"
+      ],
+      [
+        "Pesquisar",
+        "placeholder \"Produto ou código\""
+      ],
+      [
+        "Situação",
+        "Todas · Sem estoque · Estoque perigoso · Normal"
+      ]
+    ],
+    "vazio": "Nenhum produto cadastrado neste controle. Cadastre em Produtos."
+  },
+  "microInteracoes": [
+    "Barra de nível muda de cor: vermelho ≤ 0, laranja ≤ mínimo, verde acima.",
+    "Métricas de alerta pulsam suavemente uma vez ao carregar quando > 0 (desligado com reduced-motion)."
+  ],
+  "qa": {
+    "especificos": [
+      "Saldo confere com entradas − saídas.",
+      "Ajuste negativo reduz saldo.",
+      "Saída de isopor reduz isopor e bateria.",
+      "Usuário sem EMB_2 não abre /embalagens/2."
+    ],
+    "heuristicas": [
+      {
+        "heuristica": "Visibilidade do status",
+        "aplicacao": "Situação e nível por produto."
+      },
+      {
+        "heuristica": "Prevenção de erros",
+        "aplicacao": "Alerta antes da ruptura."
+      },
+      {
+        "heuristica": "Reconhecer em vez de lembrar",
+        "aplicacao": "Cores e rótulos de situação."
+      }
+    ],
+    "base": [
+      "Acessível por teclado: ordem de Tab lógica, foco visível (outline 3px #ed9c48), Esc fecha dialogs e devolve o foco ao gatilho.",
+      "Contraste AA: texto pequeno em laranja usa #b8520a; texto branco em botão primário usa fundo #b8520a ou texto ≥ 14px bold com verificação.",
+      "Todo input tem <label> associado; obrigatórios marcados com * e aria-required; erros ligados por aria-describedby.",
+      "Ícones decorativos com aria-hidden; botões só com ícone têm aria-label.",
+      "Datas em dd/mm/aaaa e valores em R$ 1.234,56 (Intl pt-BR); números com separador de milhar.",
+      "Estados de carregando (Skeleton), vazio (EmptyState) e erro (Alert) implementados.",
+      "Responsivo em 1440, 1100, 760 e 375px sem rolagem horizontal fora das tabelas.",
+      "Acesso negado (sem o módulo) redireciona para a Home com toast explicativo; sessão expirada volta ao login.",
+      "Toda escrita gera registro com usuário e data (auditoria) e mostra toast de confirmação.",
+      "prefers-reduced-motion desliga transições."
+    ]
+  }
+}
