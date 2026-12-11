@@ -91,7 +91,7 @@ textarea{width:100%;padding:11px 12px;border:1px solid #ddd1c5;border-radius:7px
  #rh-p-table td{border:0;padding:0;min-width:0!important;text-align:left!important}#rh-p-table td:first-child,#rh-p-table td:last-child{grid-column:1/-1}
  #rh-p-table td[data-label]:not(:first-child):not(:last-child):before{content:attr(data-label);display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
  #rh-p-table .actions{grid-template-columns:repeat(auto-fill,minmax(90px,1fr))}}
-@media (max-width:640px){.rh-grid4,.rh-grid3,.rh-filter{grid-template-columns:1fr}}.rh-vfilter{grid-template-columns:2fr 1fr 1fr auto}
+@media (max-width:640px){.rh-grid4,.rh-grid3,.rh-filter{grid-template-columns:1fr}}.rh-vfilter{grid-template-columns:2fr 1fr 1fr 1fr auto}
 .rh-months{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}.rh-months button{padding:7px 12px;font-size:12px}.rh-months button.on{background:#d9620a;color:#fff;border-color:#d9620a}.rh-months button small{display:inline-block;margin-left:5px;font-size:10px;opacity:.75}
 .rh-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .rh-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;display:flex;gap:14px;align-items:center}
@@ -370,7 +370,7 @@ textarea{width:100%;padding:11px 12px;border:1px solid #ddd1c5;border-radius:7px
 <label style="grid-column:span 2">Observação<input id="rh-v-obs" maxlength="120"></label></div>
 <p id="rh-v-saldo" class="muted" style="margin-top:12px"></p>
 <div class="form-footer"><button id="rh-v-cancel" type="button">Cancelar</button><button class="primary" type="submit">Salvar férias</button></div></form></div>
-<div class="panel"><div class="filter-grid rh-vfilter"><label>Pesquisar<input id="rh-v-q" placeholder="Nome ou função"></label><label>Status<select id="rh-v-fst"><option value="">Todos</option><option>Férias pendentes</option><option>Em aquisição</option><option>Regularizado</option></select></label><label>Alerta<select id="rh-v-falert"><option value="">Todos</option><option value="venc">Vencidas</option><option value="60">Limite em até 60 dias</option></select></label><button id="rh-v-clear" type="button">Limpar</button></div>
+<div class="panel"><div class="filter-grid rh-vfilter"><label>Pesquisar<input id="rh-v-q" placeholder="Nome ou função"></label><label>Status<select id="rh-v-fst"><option value="">Todos</option><option>Férias pendentes</option><option>Em aquisição</option><option>Regularizado</option></select></label><label>Mês do fim do aquisitivo<select id="rh-v-fmes"><option value="">Todos</option><option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option><option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option><option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option></select></label><label>Alerta<select id="rh-v-falert"><option value="">Todos</option><option value="venc">Vencidas</option><option value="60">Limite em até 60 dias</option></select></label><button id="rh-v-clear" type="button">Limpar</button></div>
 <div id="rh-v-table" style="margin-top:18px"></div></div></section>
 
 <section id="rh-backup" class="page" hidden><div class="page-head"><div><p class="eyebrow">BACKUP E DADOS</p><h1>Backup e Dados</h1><p>Exporte para o Excel, traga a planilha atual de colaboradores ou guarde uma cópia completa.</p></div></div>
@@ -2087,8 +2087,8 @@ $('rh-v-form').addEventListener('submit',e=>{e.preventDefault();if(!vacFor)retur
  if(clash&&!confirm('Essas datas coincidem com outras férias de '+p.nome+' ('+dBR(clash.inicio)+'). Salvar mesmo assim?'))return;
  const base={pid:p.id,per,inicio,dias,abono,obs:$('rh-v-obs').value.trim(),updatedAt:nowIso()},was=!!vacFor.recId;
  if(commit({...db,vac:was?db.vac.map(v=>v.id===vacFor.recId?{...v,...base}:v):[...db.vac,{id:uid('fer'),...base,createdAt:nowIso()}]})){vacFor=null;$('rh-v-form-panel').hidden=true;renderVac();toast(was?'Férias atualizadas.':'Férias de '+p.nome+' lançadas: '+dBR(inicio)+' a '+dBR(end)+'.');}});
-function vacRows(){const q=norm($('rh-v-q').value),fs=$('rh-v-fst').value,fa=$('rh-v-falert').value;
- return active().map(p=>({p,v:vacStatus(p)})).filter(x=>(!fs||x.v.status===fs)&&(!fa||(fa==='venc'?x.v.alert==='venc':x.v.alert==='60'||x.v.alert==='venc'))&&(!q||norm(x.p.nome+' '+x.p.func).includes(q)))
+function vacRows(){const q=norm($('rh-v-q').value),fs=$('rh-v-fst').value,fa=$('rh-v-falert').value,fm=Number($('rh-v-fmes').value)||0;
+ return active().map(p=>({p,v:vacStatus(p)})).filter(x=>(!fs||x.v.status===fs)&&(!fm||(x.v.per&&Number(x.v.per.end.slice(5,7))===fm))&&(!fa||(fa==='venc'?x.v.alert==='venc':x.v.alert==='60'||x.v.alert==='venc'))&&(!q||norm(x.p.nome+' '+x.p.func).includes(q)))
  .sort((a,b)=>(VAC_ORD[a.v.status]-VAC_ORD[b.v.status])||(a.v.status==='Regularizado'?0:a.v.left-b.v.left)||a.p.nome.localeCompare(b.p.nome,'pt-BR'));}
 function renderVac(){const all_=active().map(p=>({p,v:vacStatus(p)})),pend=all_.filter(x=>x.v.status==='Férias pendentes'),venc=pend.filter(x=>x.v.left<0),soon=pend.filter(x=>x.v.left>=0&&x.v.left<=60);
  const t=today(),onVac=active().filter(p=>db.vac.some(v=>v.pid===p.id&&v.inicio&&v.inicio<=t&&addDays(v.inicio,(Number(v.dias)||1)-1)>=t));
@@ -2104,8 +2104,8 @@ function renderVac(){const all_=active().map(p=>({p,v:vacStatus(p)})),pend=all_.
   if(!hist.childNodes.length)hist.append(node('span','—','muted'));
   return [node('span',p.nome),st,per?dBR(per.start):'—',per?dBR(per.end):'—',per?dBR(per.limit):'—',per?String(per.used):'—',per?String(per.saldo):'—',p.mesFerias?MESL[p.mesFerias-1]:'—',hist,acts([['Lançar férias',()=>openVac(p.id)]])];}),
   active().length?['Nenhum colaborador nesse filtro.','Mude os filtros ou clique em Limpar.']:['Nenhum colaborador ativo.','Cadastre os colaboradores primeiro.'],[5,6]);}
-['rh-v-q','rh-v-fst','rh-v-falert'].forEach(id=>$(id).addEventListener('input',renderVac));
-$('rh-v-clear').addEventListener('click',()=>{['rh-v-q','rh-v-fst','rh-v-falert'].forEach(id=>$(id).value='');renderVac();});
+['rh-v-q','rh-v-fst','rh-v-fmes','rh-v-falert'].forEach(id=>$(id).addEventListener('input',renderVac));
+$('rh-v-clear').addEventListener('click',()=>{['rh-v-q','rh-v-fst','rh-v-fmes','rh-v-falert'].forEach(id=>$(id).value='');renderVac();});
 function delVac(id){load();const r=db.vac.find(v=>v.id===id);if(!r)return;const p=person(r.pid);if(!confirm('Excluir o lançamento de férias de '+(p?p.nome:'')+' ('+(r.inicio?dBR(r.inicio):'saldo anterior')+', '+r.dias+' dias)?'))return;
  if(commit({...db,vac:db.vac.filter(v=>v.id!==id)})){renderVac();toast('Lançamento de férias excluído.');}}
 
