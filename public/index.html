@@ -68,6 +68,7 @@ tr.late td{background:#fff7f0}.lines span{display:block;line-height:1.6}.num{tex
 .cad-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}.cad-grid .panel{margin:0}.cad-form{display:grid;grid-template-columns:1fr 150px auto;gap:10px;align-items:end;margin-bottom:16px}
 .bars{display:grid;gap:10px}.bar{display:grid;grid-template-columns:150px 1fr 130px;gap:10px;align-items:center;font-size:12px}.bar b{text-align:right;white-space:nowrap}
 .metrics.six{grid-template-columns:repeat(3,1fr)}
+#rh-v-metrics{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
 @media(max-width:1100px){.ag-grid4{grid-template-columns:1fr 1fr}.ag-filter{grid-template-columns:1fr 1fr}.cad-grid{grid-template-columns:1fr}}
 @media(max-width:760px){.ag-grid3,.ag-grid4{grid-template-columns:1fr}.nf-row{grid-template-columns:1fr 1fr}.cad-form{grid-template-columns:1fr}}
 /* ===== Gestão de Pessoas ===== */
@@ -369,7 +370,7 @@ textarea{width:100%;padding:11px 12px;border:1px solid #ddd1c5;border-radius:7px
 <label style="grid-column:span 2">Observação<input id="rh-v-obs" maxlength="120"></label></div>
 <p id="rh-v-saldo" class="muted" style="margin-top:12px"></p>
 <div class="form-footer"><button id="rh-v-cancel" type="button">Cancelar</button><button class="primary" type="submit">Salvar férias</button></div></form></div>
-<div class="panel"><div class="filter-grid rh-vfilter"><label>Pesquisar<input id="rh-v-q" placeholder="Nome ou função"></label><label>Status<select id="rh-v-fst"><option value="">Todos</option><option>Férias pendentes</option><option>Regularizado</option></select></label><label>Alerta<select id="rh-v-falert"><option value="">Todos</option><option value="venc">Vencidas</option><option value="60">Limite em até 60 dias</option></select></label><button id="rh-v-clear" type="button">Limpar</button></div>
+<div class="panel"><div class="filter-grid rh-vfilter"><label>Pesquisar<input id="rh-v-q" placeholder="Nome ou função"></label><label>Status<select id="rh-v-fst"><option value="">Todos</option><option>Férias pendentes</option><option>Em aquisição</option><option>Regularizado</option></select></label><label>Alerta<select id="rh-v-falert"><option value="">Todos</option><option value="venc">Vencidas</option><option value="60">Limite em até 60 dias</option></select></label><button id="rh-v-clear" type="button">Limpar</button></div>
 <div id="rh-v-table" style="margin-top:18px"></div></div></section>
 
 <section id="rh-backup" class="page" hidden><div class="page-head"><div><p class="eyebrow">BACKUP E DADOS</p><h1>Backup e Dados</h1><p>Exporte para o Excel, traga a planilha atual de colaboradores ou guarde uma cópia completa.</p></div></div>
@@ -1673,9 +1674,14 @@ function periods(p){const aq=p.aq||p.adm,t=today(),out=[];if(!aq)return out;
   const recs=db.vac.filter(v=>v.pid===p.id&&v.per===start),used=recs.reduce((s,v)=>s+(Number(v.dias)||0)+(Number(v.abono)||0),0);
   out.push({start,end,limit,used,saldo:Math.max(0,30-used),complete:end<t,recs});}
  return out;}
+// Regra: período completo mais antigo com saldo → "Férias pendentes" (vencida se passou do limite);
+// senão, período atual (em aquisição) com saldo → "Em aquisição"; senão → "Regularizado".
 function vacStatus(p){const ps=periods(p),pend=ps.filter(x=>x.complete&&x.saldo>0),t=today();
  if(pend.length){const f=pend[0],left=diff(t,f.limit);return {status:'Férias pendentes',per:f,pend,left,alert:left<0?'venc':left<=60?'60':''};}
- const cur=ps.find(x=>!x.complete)||ps[ps.length-1];return {status:'Regularizado',per:cur,pend,left:cur?diff(t,cur.limit):0,alert:''};}
+ const cur=ps.find(x=>!x.complete);
+ if(cur&&cur.saldo>0){const from=addDays(cur.end,1);return {status:'Em aquisição',per:cur,pend,from,left:diff(t,from),alert:''};}
+ const last=cur||ps[ps.length-1];return {status:'Regularizado',per:last,pend,left:last?diff(t,last.limit):0,alert:''};}
+const VAC_ORD={'Férias pendentes':0,'Em aquisição':1,'Regularizado':2};
 
 /* ---------- auxiliares de tela ---------- */
 function metric(l,v,em,cls){const d=node('div',undefined,'metric'+(cls?' '+cls:''));d.append(node('small',l),node('strong',v));if(em)d.append(node('em',em));return d;}
@@ -2083,13 +2089,17 @@ $('rh-v-form').addEventListener('submit',e=>{e.preventDefault();if(!vacFor)retur
  if(commit({...db,vac:was?db.vac.map(v=>v.id===vacFor.recId?{...v,...base}:v):[...db.vac,{id:uid('fer'),...base,createdAt:nowIso()}]})){vacFor=null;$('rh-v-form-panel').hidden=true;renderVac();toast(was?'Férias atualizadas.':'Férias de '+p.nome+' lançadas: '+dBR(inicio)+' a '+dBR(end)+'.');}});
 function vacRows(){const q=norm($('rh-v-q').value),fs=$('rh-v-fst').value,fa=$('rh-v-falert').value;
  return active().map(p=>({p,v:vacStatus(p)})).filter(x=>(!fs||x.v.status===fs)&&(!fa||(fa==='venc'?x.v.alert==='venc':x.v.alert==='60'||x.v.alert==='venc'))&&(!q||norm(x.p.nome+' '+x.p.func).includes(q)))
- .sort((a,b)=>(a.v.status===b.v.status?0:a.v.status==='Férias pendentes'?-1:1)||a.v.left-b.v.left||a.p.nome.localeCompare(b.p.nome,'pt-BR'));}
+ .sort((a,b)=>(VAC_ORD[a.v.status]-VAC_ORD[b.v.status])||(a.v.status==='Regularizado'?0:a.v.left-b.v.left)||a.p.nome.localeCompare(b.p.nome,'pt-BR'));}
 function renderVac(){const all_=active().map(p=>({p,v:vacStatus(p)})),pend=all_.filter(x=>x.v.status==='Férias pendentes'),venc=pend.filter(x=>x.v.left<0),soon=pend.filter(x=>x.v.left>=0&&x.v.left<=60);
  const t=today(),onVac=active().filter(p=>db.vac.some(v=>v.pid===p.id&&v.inicio&&v.inicio<=t&&addDays(v.inicio,(Number(v.dias)||1)-1)>=t));
  $('rh-v-metrics').replaceChildren(metric('Férias pendentes',String(pend.length),'Período aquisitivo completo com saldo',pend.length?'orange':''),metric('Vencidas',String(venc.length),'Passaram da data limite',venc.length?'orange':''),metric('Limite em até 60 dias',String(soon.length),'Programe logo',soon.length?'orange':''),
-  metric('Regularizados',String(all_.length-pend.length),'Sem saldo de período completo'),metric('De férias hoje',String(onVac.length),onVac.map(p=>p.nome.split(' ')[0]).join(', ')||'Ninguém'),metric('Programadas para este mês',String(active().filter(p=>p.mesFerias===Number(t.slice(5,7))).length),'Pelo mês de férias do cadastro'));
+  metric('Em aquisição',String(all_.filter(x=>x.v.status==='Em aquisição').length),'Completando os 12 meses do período aquisitivo'),
+  (()=>{const prox=active().filter(p=>{const c=periods(p).find(x=>!x.complete);if(!c)return false;const d=diff(t,c.end);return d>=0&&d<=30;});
+   return metric('Próximos 30 dias',String(prox.length),'Completam o período aquisitivo nos próximos 30 dias',prox.length?'orange':'');})(),metric('De férias hoje',String(onVac.length),onVac.map(p=>p.nome.split(' ')[0]).join(', ')||'Ninguém'),metric('Programadas para este mês',String(active().filter(p=>p.mesFerias===Number(t.slice(5,7))).length),'Pelo mês de férias do cadastro'));
  table($('rh-v-table'),['Colaborador','Status atual','Início aquisitivo','Fim aquisitivo','Data limite','Dias usufruídos','Saldo restante','Mês programado','Histórico','Ações'],vacRows().map(({p,v})=>{const per=v.per;
-  const st=badge(v.status,v.status==='Regularizado'?'ok':v.left<0?'bad':'warn',v.status==='Regularizado'?(per&&!per.complete?'Período atual em aquisição':''):v.left<0?'Vencida há '+plural(-v.left,'dia','dias'):v.left<=60?'Limite em '+plural(v.left,'dia','dias'):(v.pend.length>1?v.pend.length+' períodos pendentes':''));
+  const st=v.status==='Em aquisição'?badge('Em aquisição','info','Férias a partir de '+dBR(v.from))
+   :v.status==='Regularizado'?badge('Regularizado','ok','')
+   :badge('Férias pendentes',v.left<0?'bad':'warn',(v.left<0?'Vencida há '+plural(-v.left,'dia','dias'):v.left<=60?'Limite em '+plural(v.left,'dia','dias'):'Limite em '+dBR(per.limit))+(v.pend.length>1?' · '+v.pend.length+' períodos pendentes':''));
   const hist=node('div',undefined,'rh-hist');db.vac.filter(r=>r.pid===p.id).sort((a,b)=>(b.inicio||'').localeCompare(a.inicio||'')).slice(0,4).forEach(r=>{const row=node('div');row.append(node('span',(r.inicio?dBR(r.inicio):'Saldo anterior')+' · '+r.dias+'d'+(r.abono?' + '+r.abono+' vendidos':'')),acts([['Editar',()=>openVac(p.id,r.id)],['Excluir',()=>delVac(r.id),'delete']]));hist.append(row);});
   if(!hist.childNodes.length)hist.append(node('span','—','muted'));
   return [node('span',p.nome),st,per?dBR(per.start):'—',per?dBR(per.end):'—',per?dBR(per.limit):'—',per?String(per.used):'—',per?String(per.saldo):'—',p.mesFerias?MESL[p.mesFerias-1]:'—',hist,acts([['Lançar férias',()=>openVac(p.id)]])];}),
