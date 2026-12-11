@@ -190,7 +190,7 @@ textarea{width:100%;padding:11px 12px;border:1px solid #ddd1c5;border-radius:7px
 <div class="filter-grid e-filter3"><label>Pesquisar<input id="e-in-search" placeholder="Produto, fornecedor ou responsável"></label><label>De<input id="e-in-from" type="date"></label><label>Até<input id="e-in-to" type="date"></label><button id="e-in-clear" type="button">Limpar</button></div>
 <p id="e-in-count" class="muted" style="margin:16px 0 10px"></p><div id="e-in-table"></div></div></section>
 
-<section id="emb-out" class="page" hidden><div class="page-head"><div><p class="eyebrow">REGISTRO DE SAÍDAS · <span class="e-ctl-name"></span></p><h1>Saídas</h1><p>Registre o que sai do estoque. A saída de isopor baixa o isopor e a bateria de uma vez.</p></div></div>
+<section id="emb-out" class="page" hidden><div class="page-head"><div><p class="eyebrow">REGISTRO DE SAÍDAS · <span class="e-ctl-name"></span></p><h1>Saídas</h1><p id="e-out-sub">Registre o que sai do estoque. A saída de isopor baixa o isopor e a bateria de uma vez.</p></div></div>
 <div class="charts-grid" style="margin-bottom:22px">
 <div class="panel"><div class="step"><b>1</b><h2>Nova saída</h2></div><form id="e-out-form"><div class="form-grid">
 <label>Data da saída<input id="e-out-date" type="date" required></label>
@@ -1085,6 +1085,12 @@ const keyOf=c=>c===1?'riosfarma.emb.v1':'riosfarma.emb.c'+c+'.v1';
 let ctl=1;const curCtl=()=>{const m=document.body.dataset.mod||'';return /^emb[1-3]$/.test(m)?Number(m[3]):ctl;};
 function names(){try{const a=JSON.parse(localStorage.getItem(NKEY)||'null');if(Array.isArray(a)&&a.length===N)return a.map((x,i)=>typeof x==='string'&&x.trim()?x.trim():DEFN[i]);}catch(e){}return DEFN.slice();}
 const ctlName=()=>names()[ctl-1];
+const isoCtl=()=>ctl===1;
+function applyCtlLayout(){const iso=isoCtl(),ip=$('e-iso-form')&&$('e-iso-form').closest('.panel');if(ip){ip.hidden=!iso;const g=ip.parentElement;if(g)g.style.gridTemplateColumns=iso?'':'minmax(0,1fr)';}
+ const rg=$('e-out-reg')&&$('e-out-reg').closest('label');if(rg)rg.hidden=!iso;if(!iso&&$('e-out-reg'))$('e-out-reg').value='';
+ const fl=$('e-out-search')&&$('e-out-search').closest('.filter-grid');if(fl)fl.style.gridTemplateColumns=iso?'':'2fr 1fr 1fr auto';
+ if($('e-out-search'))$('e-out-search').placeholder=iso?'Produto, picking ou responsável':'Produto ou responsável';
+ const stp=$('e-out-table')&&$('e-out-table').closest('.panel').querySelector('.step b');if(stp)stp.textContent=iso?'3':'2';const sub=$('e-out-sub');if(sub)sub.textContent=iso?'Registre o que sai do estoque. A saída de isopor baixa o isopor e a bateria de uma vez.':'Registre o que sai do estoque.';}
 const slug=s=>norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'controle';
 const $=id=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
@@ -1186,7 +1192,7 @@ $('e-out-form').addEventListener('submit',e=>{e.preventDefault();
  const itens=[{produtoId:pid,quantidade:qty}];if(!okSaldo(itens))return;
  const r={id:uid('sai'),tipo:'normal',data:$('e-out-date').value,responsavel:$('e-out-resp').value.trim(),regiao:'',picking:'',itens,user:userName(),createdAt:nowIso()};
  if(commit({...db,saidas:[...db.saidas,r]})){resetOut();toast('Saída registrada.');}});
-$('e-iso-form').addEventListener('submit',e=>{e.preventDefault();
+$('e-iso-form').addEventListener('submit',e=>{e.preventDefault();if(!isoCtl())return;
  const qty=Number($('e-iso-qty').value),bid=$('e-iso-bat').value,bq=$('e-iso-bqty').value===''?0:Number($('e-iso-bqty').value);
  if(!$('e-iso-prod').value){toast('Selecione o isopor.',true);return;}if(!(qty>0)){toast('Informe a quantidade de isopor.',true);return;}
  if(bid&&!(bq>0)){toast('Informe a quantidade de bateria.',true);return;}if(!bid&&bq>0){toast('Selecione qual bateria saiu.',true);return;}
@@ -1198,10 +1204,12 @@ function outFiltered(){const q=norm($('e-out-search').value),a=$('e-out-from').v
  return db.saidas.filter(s=>(!a||s.data>=a)&&(!b||s.data<=b)&&(!rg||s.regiao===rg)&&(!q||norm([s.itens.map(i=>pName(i.produtoId)).join(' '),s.picking,s.responsavel,s.regiao].join(' ')).includes(q))).sort((x,y)=>y.data.localeCompare(x.data)||y.createdAt.localeCompare(x.createdAt));}
 function renderOut(){const arr=outFiltered();
  $('e-out-count').textContent=arr.length+' de '+db.saidas.length+' saída(s)'+(arr.length>500?' · exibindo as 500 mais recentes':'');
- table($('e-out-table'),['Data','Tipo','Produto','Quantidade','Região','Picking','Responsável','Ações'],arr.slice(0,500).map(s=>{
+ const iso=isoCtl();
+  table($('e-out-table'),iso?['Data','Tipo','Produto','Quantidade','Região','Picking','Responsável','Ações']:['Data','Produto','Quantidade','Responsável','Ações'],arr.slice(0,500).map(s=>{
   const pr=node('div'),qt=node('div');s.itens.forEach(i=>{pr.append(node('span',pName(i.produtoId)+(i.papel==='bateria'?' (bateria)':''),'cell-line'));qt.append(node('span',num(i.quantidade),'cell-line'));});
   const tp=node('span',s.tipo==='isopor'?'Isopor':'Saída','badge');if(s.tipo!=='isopor')tp.classList.add('authorized');
-  return [dstr(s.data),tp,pr,qt,s.regiao||'—',s.picking||'—',s.responsavel||'—',actions([['Excluir',()=>delOut(s.id),'delete']])];}),
+   const act=actions([['Excluir',()=>delOut(s.id),'delete']]);
+   return iso?[dstr(s.data),tp,pr,qt,s.regiao||'—',s.picking||'—',s.responsavel||'—',act]:[dstr(s.data),pr,qt,s.responsavel||'—',act];}),
   db.saidas.length?'Nenhuma saída nesse filtro.':'Nenhuma saída registrada ainda.');}
 function delOut(id){const s=db.saidas.find(x=>x.id===id);if(!s||!confirm('Excluir a saída de '+dstr(s.data)+' ('+s.itens.map(i=>num(i.quantidade)+' × '+pName(i.produtoId)).join(', ')+')? O saldo será recalculado.'))return;if(commit({...db,saidas:db.saidas.filter(x=>x.id!==id)}))toast('Saída excluída.');}
 ['e-out-search','e-out-from','e-out-to','e-out-reg'].forEach(id=>$(id).addEventListener('input',renderOut));
@@ -1247,7 +1255,7 @@ const dec=n=>String(Math.round((Number(n)||0)*1000)/1000).replace('.',',');
 const csv=(rows,name)=>download('﻿'+rows.map(r=>r.map(cell).join(';')).join('\r\n'),'text/csv;charset=utf-8',name+'-'+slug(ctlName())+'-'+todayStr()+'.csv');
 $('e-csv-stock').addEventListener('click',()=>csv([['Produto','Código','Unidade','Entradas','Saídas','Saldo','Estoque mínimo','Situação','Custo médio (R$)'],...stock().map(x=>[x.p.nome,x.p.codigo,x.p.unidade,dec(x.ent),dec(x.sai),dec(x.saldo),dec(x.p.minimo),x.sit,dec(x.medio)])],'embalagens-estoque'));
 $('e-csv-in').addEventListener('click',()=>csv([['Data','Produto','Código','Fornecedor','Quantidade','Custo unitário (R$)','Total (R$)','Responsável','Registrado por'],...inFiltered().map(e=>{const p=prod(e.produtoId)||{},f=sup(e.fornecedorId);return [dstr(e.data),p.nome,p.codigo,f?f.empresa:'Ajuste de saldo',dec(e.quantidade),dec(e.custo),dec(e.custo*e.quantidade),e.responsavel,e.user];})],'embalagens-entradas'));
-$('e-csv-out').addEventListener('click',()=>{const rows=[['Data','Tipo','Produto','Código','Quantidade','Região','Picking','Responsável','Registrado por']];outFiltered().forEach(s=>s.itens.forEach(i=>{const p=prod(i.produtoId)||{};rows.push([dstr(s.data),s.tipo==='isopor'?(i.papel==='bateria'?'Isopor · bateria':'Isopor'):'Saída',p.nome,p.codigo,dec(i.quantidade),s.regiao,s.picking,s.responsavel,s.user]);}));csv(rows,'embalagens-saidas');});
+$('e-csv-out').addEventListener('click',()=>{const iso=isoCtl();const rows=[iso?['Data','Tipo','Produto','Código','Quantidade','Região','Picking','Responsável','Registrado por']:['Data','Produto','Código','Quantidade','Responsável','Registrado por']];outFiltered().forEach(s=>s.itens.forEach(i=>{const p=prod(i.produtoId)||{};rows.push(iso?[dstr(s.data),s.tipo==='isopor'?(i.papel==='bateria'?'Isopor · bateria':'Isopor'):'Saída',p.nome,p.codigo,dec(i.quantidade),s.regiao,s.picking,s.responsavel,s.user]:[dstr(s.data),p.nome,p.codigo,dec(i.quantidade),s.responsavel,s.user]);}));csv(rows,'embalagens-saidas');});
 $('e-json-out').addEventListener('click',()=>download(JSON.stringify({app:APP,version:1,controle:ctlName(),exportedAt:nowIso(),...db},null,1),'application/json','embalagens-'+slug(ctlName())+'-copia-'+todayStr()+'.json'));
 $('e-json-in').addEventListener('change',async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
  try{if(f.size>30e6)throw Error('arquivo muito grande');const d=JSON.parse(await f.text());if(!d||d.app!==APP)throw Error('não é uma cópia do Controle de Embalagens');const next=clean(d);
@@ -1261,7 +1269,7 @@ $('e-wipe').addEventListener('click',()=>{if(!window.RF||!window.RF.user||window
 /* ---------- navegação ---------- */
 function renderAll(){fillSelects();renderStock();renderIn();renderOut();renderP();renderF();}
 function readCtl(c){try{const s=localStorage.getItem(keyOf(c));if(!s)return clean({});const d=JSON.parse(s);return d&&d.app===APP?clean(d):null;}catch(e){return null;}}
-function setTitles(){const nm=ctlName();$('mod-title').textContent='| Embalagens · '+nm;$('mod-label').textContent='EMBALAGENS · '+nm.toUpperCase();all('.e-ctl-name').forEach(e=>e.textContent=nm);const ni=$('e-name-input');if(ni)ni.value=nm;}
+function setTitles(){const nm=ctlName();$('mod-title').textContent='| Embalagens · '+nm;$('mod-label').textContent='EMBALAGENS · '+nm.toUpperCase();all('.e-ctl-name').forEach(e=>e.textContent=nm);applyCtlLayout();const ni=$('e-name-input');if(ni)ni.value=nm;}
 function rename(c,v){const nm=names(),t=String(v||'').trim();
  if(!t||t.length>60){toast('Informe um nome de 1 a 60 caracteres.',true);return;}
  if(nm.some((x,i)=>i!==c-1&&norm(x)===norm(t))){toast('Já existe um controle com esse nome.',true);return;}
