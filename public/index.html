@@ -85,7 +85,24 @@ textarea{width:100%;padding:11px 12px;border:1px solid #ddd1c5;border-radius:7px
 #rh-v-form-panel{border:2px solid #f6d2b0}#rh-x-sum{grid-template-columns:repeat(4,1fr)}#rh-x-sum .metric strong{font-size:25px;white-space:nowrap}@media(max-width:1100px){#rh-x-sum{grid-template-columns:1fr 1fr}}.rh-x-in{max-width:150px}.rh-jfilter{grid-template-columns:2fr 1fr 1fr 1fr 1fr auto auto}@media(max-width:1100px){.rh-jfilter{grid-template-columns:1fr 1fr}}
 .cu-bars{display:grid;gap:10px}.cu-bar{display:grid;grid-template-columns:190px 1fr 90px;gap:10px;align-items:center;font-size:12px}.cu-bar b{text-align:right;white-space:nowrap}.cu-track{height:12px;border-radius:20px;background:#f4ece4}.cu-fill{height:100%;border-radius:20px;background:#f58220}
 .cu-bar .jt{justify-self:start}.jt{display:inline-block;font-size:10.5px;font-weight:700;border-radius:20px;padding:4px 9px;white-space:nowrap}.jt-aus{background:#fde8e8;color:#a62727}.jt-med{background:#ffe7d1;color:#9a4507}.jt-hor{background:#fff6c7;color:#7a5b00}.jt-leg{background:#e8eef8;color:#2f4e7a}.jt-ok{background:#e4f4ef;color:#096653}.jt-fol{background:#f1e9fb;color:#6a2c91}
-.org{min-width:max-content;padding:6px}.org-root{display:flex;flex-direction:column;align-items:center}
+.org{min-width:max-content;padding:6px}.org.oa{min-width:0}
+.oa-tree{display:flex;flex-direction:column;align-items:center}.oa-tree+.oa-tree{margin-top:28px;padding-top:20px;border-top:1px dashed var(--line)}
+.oa-card{border:1px solid var(--line);border-top:4px solid #f58220;border-radius:0 0 10px 10px;background:#fff;padding:9px 14px;text-align:center;max-width:300px;width:100%;box-shadow:0 2px 8px #b8520a10}
+.oa-card b{display:block;font-size:12.5px;line-height:1.3}.oa-card span{display:block;font-size:11px;color:var(--muted);margin-top:2px}.oa-card em{display:block;font-style:normal;font-size:10.5px;font-weight:700;color:#b8520a;margin-top:4px}
+.oa-card.top{border-top-color:#b8520a;background:#fff7f0;max-width:320px}.oa-card.ghost{border-style:dashed;border-top:1px dashed var(--line);border-radius:10px;background:#fcf8f4;box-shadow:none}
+.oa-cols{display:grid;gap:16px;width:100%;margin-top:22px;padding-top:18px;border-top:2px solid #f6d2b0;position:relative}
+.oa-cols:before{content:'';position:absolute;left:50%;top:-24px;height:22px;border-left:2px solid #f6d2b0}
+.oa-col{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0;position:relative}.oa-col:before{content:'';position:absolute;left:50%;top:-18px;height:16px;border-left:2px solid #f6d2b0}
+.oa-col>.oa-card{max-width:none}
+.oa-grid{display:grid;gap:8px;width:100%}
+.oa-set{border:1px solid var(--line);border-radius:8px;background:#fcf8f4;min-width:0}.oa-set.vaga{border-left:3px solid #f58220}
+.oa-set summary{list-style:none;cursor:pointer;padding:8px 10px;display:flex;flex-direction:column;gap:1px}.oa-set summary::-webkit-details-marker{display:none}
+.oa-set summary b{font-size:12px;overflow-wrap:anywhere}.oa-set summary span{font-size:11px;color:var(--muted)}.oa-set.vaga summary span{color:#b8520a;font-weight:600}.oa-set summary small{font-size:10.5px;color:#9a4507}
+.oa-set[open] summary{border-bottom:1px solid var(--line)}
+.oa-set ul{list-style:none;margin:0;padding:4px 10px 8px;font-size:11px}.oa-set li{padding:3px 0;border-top:1px dashed #efe3d7;display:flex;flex-direction:column}.oa-set li:first-child{border-top:0}
+.oa-set li i{font-style:normal;color:var(--muted);font-size:10px}.oa-set li.vaga{color:#a62727;font-weight:600}
+.oa-loose{margin-top:24px}.oa-loose h4{margin:0 0 8px;font-size:13px}
+@media (max-width:1100px){.oa-cols{grid-template-columns:1fr!important}.oa-cols:before,.oa-col:before{display:none}.oa-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important}}.org-root{display:flex;flex-direction:column;align-items:center}
 .org-card{border:1px solid var(--line);border-top:4px solid #f58220;border-radius:12px;background:#fff;padding:12px 16px;min-width:210px;max-width:260px;box-shadow:0 2px 10px #b8520a12}
 .org-card b{display:block;font-size:13px;line-height:1.3}.org-card span{display:block;font-size:11px;color:var(--muted);margin-top:3px}.org-card em{font-style:normal;font-size:10px;font-weight:700;color:#b8520a;display:block;margin-top:6px}
 .org-card.top{border-top-color:#b8520a;background:#fff7f0}.org-card.lead{border-top-color:#d9620a}
@@ -291,8 +308,8 @@ textarea{width:100%;padding:11px 12px;border:1px solid #ddd1c5;border-radius:7px
 <div id="rh-x-sum" class="metrics" style="margin-top:22px"></div><div id="rh-x-preview"></div>
 <div class="form-footer"><button id="rh-x-apply" class="primary" type="button">Aplicar reajuste</button></div></div>
 <div class="panel"><div class="step"><b>3</b><h2>Histórico de reajustes</h2></div><div id="rh-x-hist"></div></div></section>
-<section id="rh-org" class="page" hidden><div class="page-head"><div><p class="eyebrow">ORGANOGRAMA</p><h1>Organograma da logística</h1><p>Quem responde a quem. Os setores aparecem abaixo do líder ou de quem os coordena, com os postos em aberto.</p></div><div style="display:flex;gap:8px"><button type="button" id="rh-o-expand">Mostrar nomes</button><button type="button" data-rh-go="rh-lot">Editar lotações</button></div></div>
-<div id="rh-o-metrics" class="metrics"></div><div class="panel" style="overflow-x:auto"><div id="rh-o-tree" class="org"></div></div><div id="rh-o-none"></div></section>
+<section id="rh-org" class="page" hidden><div class="page-head"><div><p class="eyebrow">ORGANOGRAMA</p><h1>Organograma da logística</h1><p>Quem responde a quem: gerência no topo, coordenações abaixo e os setores de cada uma. Clique num setor para ver as pessoas e as vagas.</p></div><div style="display:flex;gap:8px"><button type="button" id="rh-o-expand">Mostrar nomes</button><button type="button" data-rh-go="rh-lot">Editar lotações</button></div></div>
+<div id="rh-o-metrics" class="metrics"></div><div class="panel"><div id="rh-o-tree" class="org"></div></div><div id="rh-o-none"></div></section>
 <section id="rh-quadro" class="page" hidden><div class="page-head"><div><p class="eyebrow">QUADRO DE LOTAÇÃO</p><h1>Quadro de lotação</h1><p>Postos previstos por setor, quem ocupa cada um e as vagas em aberto.</p></div><button type="button" id="rh-q-csv">Exportar quadro (CSV)</button></div>
 <div id="rh-q-metrics" class="metrics"></div><div id="rh-q-grid" class="quadro"></div></section>
 <section id="rh-lot" class="page" hidden><div class="page-head"><div><p class="eyebrow">CADASTRO</p><h1>Lotações</h1><p>Cada setor tem o líder, a quem ele responde e os postos previstos por ocupação. É isso que monta o organograma e o quadro de vagas.</p></div></div>
@@ -1778,13 +1795,47 @@ function orgBranch(p,depth,seen){seen.add(p.id);const kids=active().filter(x=>!s
  const lb=leads.map(l=>orgBranch(l,depth+1,seen));if(depth===0)items.unshift(...lb);else items.push(...lb);
  if(depth===0){const root=node('div',undefined,'org-root');root.append(orgCard(p,'top'));if(items.length){const k=node('div',undefined,'org-kids');items.forEach(it=>{const col=node('div',undefined,'org-col');col.append(it);k.append(col);});root.append(k);}return root;}
  const col=node('div',undefined,'org-col'),card=orgCard(p,'lead');col.append(card);if(items.length){const sub=node('div',undefined,'org-sub');items.forEach(it=>sub.append(it));col.append(sub);}return col;}
-function renderOrg(){const T=lotTotals(),tree=$('rh-o-tree');tree.replaceChildren();tree.classList.toggle('compact',orgCompact);$('rh-o-expand').textContent=orgCompact?'Mostrar nomes':'Só os setores';
+/* Organograma por níveis: gerente no topo, coordenações abaixo e os setores de cada uma em grade. */
+function orgLevels(tree,seen){const act=active(),ss=setores(),first=n=>String(n||'').split(' ')[0];
+ const isBoss=p=>act.some(x=>superiorOf(x)?.id===p.id)||ss.some(st=>headOf(st)?.id===p.id);
+ const tops=act.filter(p=>!superiorOf(p)&&isBoss(p)).sort((a,b)=>a.nome.localeCompare(b.nome,'pt-BR'));
+ if(!tops.length){tree.append(node('p','Cadastre os setores em Lotações e lote os colaboradores para ver o organograma.','muted'));return;}
+ const live=id=>{const p=id&&person(id);return p&&p.ativo!==false?p:null;};
+ const coordOf=st=>live(st.respondeA)||(live(st.lider)?superiorOf(live(st.lider)):null);
+ const climb=(p,top)=>{let x=p,guard=0;while(x&&guard++<50){const sup=superiorOf(x);if(!sup)return null;if(sup.id===top.id)return x;x=sup;}return null;};
+ const used=new Set(),orphan=[];
+ const setBlock=st=>{used.add(st.id);const sl=sectorSlots(st),d=node('details',undefined,'oa-set'+(sl.vagas?' vaga':''));if(!orgCompact)d.open=true;
+  const sm=node('summary'),ld=live(st.lider);sm.append(node('b',st.nome),node('span',sl.mem.length+'/'+sl.prev+(sl.vagas?' · '+plural(sl.vagas,'vaga','vagas'):'')));
+  if(ld)sm.append(node('small','Líder: '+first(ld.nome)));d.append(sm);
+  const ul=node('ul');sl.rows.forEach(x=>{const li=node('li');if(x.vaga){li.className='vaga';li.append(node('span','Vaga em aberto'),node('i',x.ocup));}else{seen.add(x.p.id);li.append(node('span',x.p.nome),node('i',x.ocup+(x.fora?' · fora do quadro':x.over?' · acima do previsto':'')));}ul.append(li);});
+  if(!sl.rows.length)ul.append(node('li','Nenhum posto cadastrado.'));d.append(ul);sl.mem.forEach(p=>seen.add(p.id));return d;};
+ const card=(p,cls,sub)=>{const c=node('div',undefined,'oa-card'+(cls?' '+cls:''));c.append(node('b',p.nome),node('span',p.ocup||p.func||''));if(sub)c.append(node('em',sub));seen.add(p.id);return c;};
+ const teamSize=(p)=>act.filter(x=>{let y=x,g=0;while(y&&g++<50){const sp=superiorOf(y);if(!sp)return false;if(sp.id===p.id)return true;y=sp;}return false;}).length;
+ tops.forEach(top=>{const wrap=node('div',undefined,'oa-tree');
+  const own=ss.filter(st=>st.lider===top.id&&!live(st.respondeA));own.forEach(st=>used.add(st.id));
+  const cols=new Map();const colFor=p=>{if(!cols.has(p.id))cols.set(p.id,{p,sets:[]});return cols.get(p.id);};
+  act.filter(x=>x.id!==top.id&&superiorOf(x)?.id===top.id&&isBoss(x)).forEach(colFor);
+  const direct=[];
+  ss.filter(st=>!used.has(st.id)).forEach(st=>{const c=coordOf(st);if(!c)return;if(c.id===top.id){direct.push(st);used.add(st.id);return;}const col=c.id===top.id?null:(superiorOf(c)?.id===top.id?c:climb(c,top));if(col){colFor(col).sets.push(st);used.add(st.id);}});
+  wrap.append(card(top,'top',plural(teamSize(top),'pessoa','pessoas')+' na equipe'));
+  const list=[...cols.values()].sort((a,b)=>b.sets.length-a.sets.length||a.p.nome.localeCompare(b.p.nome,'pt-BR'));
+  if(direct.length)list.push({direct:true,sets:direct});
+  if(list.length){const row=node('div',undefined,'oa-cols');row.style.gridTemplateColumns=list.map(c=>'minmax(0,'+Math.max(1,Math.min(3,c.sets.length))+'fr)').join(' ');
+   list.forEach(c=>{const col=node('div',undefined,'oa-col');
+    if(c.direct){const h=node('div',undefined,'oa-card ghost');h.append(node('b','Direto a '+first(top.nome)),node('span','Sem coordenação intermediária'));col.append(h);}
+    else col.append(card(c.p,'lead',c.sets.length?plural(c.sets.length,'setor','setores')+' · '+plural(teamSize(c.p),'pessoa','pessoas'):''));
+    if(c.sets.length){const g=node('div',undefined,'oa-grid');g.style.gridTemplateColumns=c.sets.length>=3?'repeat(auto-fill,minmax(118px,1fr))':'minmax(0,1fr)';c.sets.sort((a,b)=>(a.ordem??0)-(b.ordem??0)).forEach(st=>g.append(setBlock(st)));col.append(g);}
+    row.append(col);});
+   wrap.append(row);}
+  own.forEach(st=>{sectorSlots(st).mem.forEach(p=>{if(!seen.has(p.id)&&p.id!==top.id)orphan.push(p);});});
+  tree.append(wrap);});
+ const loose=ss.filter(st=>!used.has(st.id));
+ if(loose.length){const box=node('div',undefined,'oa-loose');box.append(node('h4','Setores sem coordenação definida'));const g=node('div',undefined,'oa-grid');g.style.gridTemplateColumns='repeat(auto-fill,minmax(150px,1fr))';loose.forEach(st=>g.append(setBlock(st)));box.append(g);tree.append(box);}}
+function renderOrg(){const T=lotTotals(),tree=$('rh-o-tree');tree.replaceChildren();tree.classList.toggle('compact',orgCompact);$('rh-o-expand').textContent=orgCompact?'Mostrar nomes':'Recolher nomes';
  const leaders=new Set(active().map(superiorOf).filter(Boolean).map(x=>x.id));
  $('rh-o-metrics').replaceChildren(metric('Colaboradores lotados',String(T.ocup),T.semLot.length?T.semLot.length+' sem lotação':'Todos com setor'),metric('Postos previstos',String(T.prev),setores().length+' setores'),metric('Vagas em aberto',String(T.vag),'Postos sem ninguém',T.vag?'orange':''),
   metric('Líderes',String(leaders.size),'Pessoas com subordinados'),metric('Setores sem líder próprio',String(setores().filter(s=>!s.lider).length),'Respondem direto a um coordenador'),metric('Fora do quadro',String(setores().reduce((t,s)=>t+sectorSlots(s).rows.filter(x=>x.fora||x.over).length,0)),'Ocupação sem posto previsto ou acima do previsto'));
- const seen=new Set(),roots=active().filter(p=>!superiorOf(p)&&(setor(p.lot)||active().some(x=>superiorOf(x)?.id===p.id)));
- if(!roots.length){tree.append(node('p','Cadastre os setores em Lotações e lote os colaboradores para ver o organograma.','muted'));}
- roots.forEach(p=>tree.append(orgBranch(p,0,seen)));
+ const seen=new Set();tree.classList.add('oa');orgLevels(tree,seen);
  const rest=active().filter(p=>!seen.has(p.id)),box=$('rh-o-none');box.replaceChildren();
  if(rest.length){const pn=node('div',undefined,'panel');pn.append(node('h2','Sem lotação ou sem superior ('+rest.length+')'),node('p',rest.map(p=>p.nome).join(', ')+'. Defina a lotação no cadastro do colaborador.','muted'));box.append(pn);}}
 function renderQuadro(){const T=lotTotals();$('rh-q-metrics').replaceChildren(metric('Postos previstos',String(T.prev)),metric('Ocupados',String(T.ocup),'Colaboradores ativos lotados'),metric('Vagas em aberto',String(T.vag),'',T.vag?'orange':''));
