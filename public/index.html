@@ -1086,11 +1086,12 @@ let ctl=1;const curCtl=()=>{const m=document.body.dataset.mod||'';return /^emb[1
 function names(){try{const a=JSON.parse(localStorage.getItem(NKEY)||'null');if(Array.isArray(a)&&a.length===N)return a.map((x,i)=>typeof x==='string'&&x.trim()?x.trim():DEFN[i]);}catch(e){}return DEFN.slice();}
 const ctlName=()=>names()[ctl-1];
 const isoCtl=()=>ctl===1;
-function applyCtlLayout(){const iso=isoCtl(),ip=$('e-iso-form')&&$('e-iso-form').closest('.panel');if(ip){ip.hidden=!iso;const g=ip.parentElement;if(g)g.style.gridTemplateColumns=iso?'':'minmax(0,1fr)';}
+function applyCtlLayout(){const iso=isoCtl(),ip=$('e-iso-form')&&$('e-iso-form').closest('.panel'),np=$('e-out-form')&&$('e-out-form').closest('.panel');if(ip){ip.hidden=!iso;const g=ip.parentElement;if(g)g.style.gridTemplateColumns='minmax(0,1fr)';}if(np)np.hidden=iso;
+ const sb=ip&&ip.querySelector('.step b');if(sb)sb.textContent='1';
  const rg=$('e-out-reg')&&$('e-out-reg').closest('label');if(rg)rg.hidden=!iso;if(!iso&&$('e-out-reg'))$('e-out-reg').value='';
  const fl=$('e-out-search')&&$('e-out-search').closest('.filter-grid');if(fl)fl.style.gridTemplateColumns=iso?'':'2fr 1fr 1fr auto';
  if($('e-out-search'))$('e-out-search').placeholder=iso?'Produto, picking ou responsável':'Produto ou responsável';
- const stp=$('e-out-table')&&$('e-out-table').closest('.panel').querySelector('.step b');if(stp)stp.textContent=iso?'3':'2';const sub=$('e-out-sub');if(sub)sub.textContent=iso?'Registre o que sai do estoque. A saída de isopor baixa o isopor e a bateria de uma vez.':'Registre o que sai do estoque.';}
+ const stp=$('e-out-table')&&$('e-out-table').closest('.panel').querySelector('.step b');if(stp)stp.textContent='2';const sub=$('e-out-sub');if(sub)sub.textContent=iso?'Registre a saída de isopor: ela baixa o isopor e a bateria de uma vez.':'Registre o que sai do estoque.';}
 const slug=s=>norm(s).replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'controle';
 const $=id=>document.getElementById(id);
 const all=s=>[...document.querySelectorAll(s)];
@@ -1186,7 +1187,7 @@ function resetOut(){$('e-out-form').reset();$('e-out-date').value=todayStr();$('
 function resetIso(){const reg=$('e-iso-reg').value;$('e-iso-form').reset();$('e-iso-date').value=todayStr();$('e-iso-reg').value=reg;}
 function okSaldo(itens){const warn=itens.filter(i=>i.quantidade>saldoOf(i.produtoId)).map(i=>pName(i.produtoId)+' (saldo '+num(saldoOf(i.produtoId))+')');
  return !warn.length||confirm('Saldo insuficiente: '+warn.join(', ')+'. O saldo ficará negativo. Registrar mesmo assim?');}
-$('e-out-form').addEventListener('submit',e=>{e.preventDefault();
+$('e-out-form').addEventListener('submit',e=>{e.preventDefault();if(isoCtl())return;
  const qty=Number($('e-out-qty').value),pid=$('e-out-prod').value;
  if(!pid){toast('Selecione o produto.',true);return;}if(!(qty>0)){toast('Informe uma quantidade maior que zero.',true);return;}
  const itens=[{produtoId:pid,quantidade:qty}];if(!okSaldo(itens))return;
@@ -1205,11 +1206,11 @@ function outFiltered(){const q=norm($('e-out-search').value),a=$('e-out-from').v
 function renderOut(){const arr=outFiltered();
  $('e-out-count').textContent=arr.length+' de '+db.saidas.length+' saída(s)'+(arr.length>500?' · exibindo as 500 mais recentes':'');
  const iso=isoCtl();
-  table($('e-out-table'),iso?['Data','Tipo','Produto','Quantidade','Região','Picking','Responsável','Ações']:['Data','Produto','Quantidade','Responsável','Ações'],arr.slice(0,500).map(s=>{
+  table($('e-out-table'),iso?['Data','Produto','Quantidade','Região','Picking','Responsável','Ações']:['Data','Produto','Quantidade','Responsável','Ações'],arr.slice(0,500).map(s=>{
   const pr=node('div'),qt=node('div');s.itens.forEach(i=>{pr.append(node('span',pName(i.produtoId)+(i.papel==='bateria'?' (bateria)':''),'cell-line'));qt.append(node('span',num(i.quantidade),'cell-line'));});
   const tp=node('span',s.tipo==='isopor'?'Isopor':'Saída','badge');if(s.tipo!=='isopor')tp.classList.add('authorized');
    const act=actions([['Excluir',()=>delOut(s.id),'delete']]);
-   return iso?[dstr(s.data),tp,pr,qt,s.regiao||'—',s.picking||'—',s.responsavel||'—',act]:[dstr(s.data),pr,qt,s.responsavel||'—',act];}),
+   return iso?[dstr(s.data),pr,qt,s.regiao||'—',s.picking||'—',s.responsavel||'—',act]:[dstr(s.data),pr,qt,s.responsavel||'—',act];}),
   db.saidas.length?'Nenhuma saída nesse filtro.':'Nenhuma saída registrada ainda.');}
 function delOut(id){const s=db.saidas.find(x=>x.id===id);if(!s||!confirm('Excluir a saída de '+dstr(s.data)+' ('+s.itens.map(i=>num(i.quantidade)+' × '+pName(i.produtoId)).join(', ')+')? O saldo será recalculado.'))return;if(commit({...db,saidas:db.saidas.filter(x=>x.id!==id)}))toast('Saída excluída.');}
 ['e-out-search','e-out-from','e-out-to','e-out-reg'].forEach(id=>$(id).addEventListener('input',renderOut));
