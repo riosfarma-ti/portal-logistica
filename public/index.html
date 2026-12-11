@@ -71,7 +71,19 @@ textarea{width:100%;padding:11px 12px;border:1px solid #ddd1c5;border-radius:7px
 .rh-b{display:inline-block;font-size:11px;font-weight:700;border-radius:20px;padding:5px 10px;white-space:nowrap}
 .rh-ok{background:#e4f4ef;color:#096653}.rh-warn{background:#fff0df;color:#98500b}.rh-bad{background:#fde8e8;color:#a62727}.rh-info{background:#e8eef8;color:#2f4e7a}.rh-off{background:#eee;color:#666}
 .rh-sub{display:block;font-size:11px;color:var(--muted);margin-top:4px;white-space:nowrap}
-.rh-filter{grid-template-columns:2fr 1fr 1fr auto auto}.rh-vfilter{grid-template-columns:2fr 1fr 1fr auto}
+.rh-filter{grid-template-columns:2fr 1fr 1fr auto auto}
+#rh-p-table table{width:100%}#rh-p-table td{white-space:normal;vertical-align:top}#rh-p-table .rh-sub{white-space:normal}
+#rh-p-table .rh-pname{display:block;font-size:12.5px;line-height:1.3}#rh-p-table td:first-child{min-width:220px}
+#rh-p-table .rh-stack{display:flex;flex-direction:column;gap:6px;align-items:flex-start}#rh-p-table .rh-stack>div{display:flex;flex-direction:column;align-items:flex-start}
+#rh-p-table .actions{display:grid;grid-template-columns:repeat(2,auto);gap:4px;justify-content:start}#rh-p-table .actions button{padding:5px 9px;font-size:11.5px;white-space:nowrap}
+@media (max-width:1280px){.rh-grid4{grid-template-columns:repeat(2,minmax(0,1fr))}.rh-grid3{grid-template-columns:repeat(2,minmax(0,1fr))}.rh-filter{grid-template-columns:1fr 1fr}}
+#rh-p-table{container-type:inline-size}
+@container (max-width:940px){#rh-p-table .table-scroll{overflow:visible}#rh-p-table table,#rh-p-table tbody{display:block}#rh-p-table thead{display:none}
+ #rh-p-table tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;padding:12px;border:1px solid var(--line);border-radius:10px;margin-bottom:10px;background:#fff}
+ #rh-p-table td{border:0;padding:0;min-width:0!important;text-align:left!important}#rh-p-table td:first-child,#rh-p-table td:last-child{grid-column:1/-1}
+ #rh-p-table td[data-label]:not(:first-child):not(:last-child):before{content:attr(data-label);display:block;font-size:10px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;margin-bottom:2px}
+ #rh-p-table .actions{grid-template-columns:repeat(auto-fill,minmax(90px,1fr))}}
+@media (max-width:640px){.rh-grid4,.rh-grid3,.rh-filter{grid-template-columns:1fr}}.rh-vfilter{grid-template-columns:2fr 1fr 1fr auto}
 .rh-months{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}.rh-months button{padding:7px 12px;font-size:12px}.rh-months button.on{background:#d9620a;color:#fff;border-color:#d9620a}.rh-months button small{display:inline-block;margin-left:5px;font-size:10px;opacity:.75}
 .rh-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
 .rh-card{border:1px solid var(--line);border-radius:12px;padding:16px;background:#fff;display:flex;gap:14px;align-items:center}
@@ -1679,11 +1691,18 @@ $('rh-p-form').addEventListener('submit',e=>{e.preventDefault();load();
 function peopleFiltered(){const q=norm($('rh-p-q').value),r=$('rh-p-frole').value,a=$('rh-p-fact').value,lt=$('rh-p-flot').value;
  return db.people.filter(p=>(a===''||(a==='1')===(p.ativo!==false))&&(!r||p.func===r)&&(!lt||(lt==='_none'?!setor(p.lot):p.lot===lt))&&(!q||norm(p.nome+' '+p.func+' '+(p.ocup||'')).includes(q))).sort((x,y)=>x.nome.localeCompare(y.nome,'pt-BR'));}
 function renderPeople(){const arr=peopleFiltered(),chk=active().filter(p=>!birthOk(p)),nb=$('rh-p-check');nb.hidden=!chk.length;if(chk.length)nb.textContent='Data de nascimento a conferir em '+chk.length+' cadastro(s): '+chk.map(p=>p.nome+' ('+(dBR(p.nasc)||'sem data')+')').join(', ')+'. O ano está depois da admissão ou daria menos de 14 anos na contratação. Clique em Editar para corrigir.';
- table($('rh-p-table'),['Nome','Função','Lotação','Admissão','Tempo de casa','Mês de férias','Aniversário','Mês aniversário','Experiência','Avaliação de nível','Salário atual','Ações'],arr.map(p=>{const ex=experience(p),ev=evaluation(p),off=p.ativo===false;
-  return [p.nome+(off?' (desligado)':''),p.func,(()=>{const s=setor(p.lot);if(!s)return badge('Sem lotação','off');const w=node('div');w.append(node('span',s.nome));w.append(node('span',(p.ocup||'—')+(p.lotObs?' · '+p.lotObs:''),'rh-sub'));return w;})(),dBR(p.adm),off?'Saiu em '+dBR(p.saida):tenure(p.adm),p.mesFerias?MESL[p.mesFerias-1]:'—',p.nasc?(birthOk(p)?dm(p.nasc)+' · '+age(p.nasc)+' anos':badge(dm(p.nasc),'bad','Ano '+p.nasc.slice(0,4)+' a conferir')):'—',p.nasc?MESL[Number(p.nasc.slice(5,7))-1]:'—',
-   off?badge('—','off'):badge(ex.label,ex.kind,ex.sub),off?badge('—','off'):badge(ev.label,ev.kind,ev.sub),(()=>{const s=salOf(p),w=node('div');w.append(salCell(s.v));if(hasNum(s.v))w.append(node('span',s.src,'rh-sub'));return w;})(),
+ const HEADS=['Colaborador','Admissão','Férias','Aniversário','Experiência e nível','Salário','Ações'];
+ table($('rh-p-table'),HEADS,arr.map(p=>{const ex=experience(p),ev=evaluation(p),off=p.ativo===false;
+  return [(()=>{const w=node('div'),st=setor(p.lot);w.append(node('b',p.nome+(off?' (desligado)':''),'rh-pname'),node('span',p.func||'—','rh-sub'));
+    if(st)w.append(node('span',st.nome+' · '+(p.ocup||'—')+(p.lotObs?' · '+p.lotObs:''),'rh-sub'));else w.append(badge('Sem lotação','off'));return w;})(),
+   (()=>{const w=node('div');w.append(node('span',dBR(p.adm)),node('span',off?'Saiu em '+dBR(p.saida):tenure(p.adm),'rh-sub'));return w;})(),
+   p.mesFerias?MESL[p.mesFerias-1]:'—',
+   p.nasc?(birthOk(p)?(()=>{const w=node('div');w.append(node('span',dm(p.nasc)),node('span',age(p.nasc)+' anos','rh-sub'));return w;})():badge(dm(p.nasc),'bad','Ano '+p.nasc.slice(0,4)+' a conferir')):'—',
+   off?badge('—','off'):(()=>{const w=node('div',undefined,'rh-stack');w.append(badge(ex.label,ex.kind,ex.sub),badge(ev.label,ev.kind,ev.sub));return w;})(),
+   (()=>{const s=salOf(p),w=node('div');w.append(salCell(s.v));if(hasNum(s.v))w.append(node('span',s.src,'rh-sub'));return w;})(),
    acts([['Editar',()=>editPerson(p.id)],...(!off&&!ev.na?[['Avaliações',()=>openEval(p.id)]]:[]),['Férias',()=>{navigate('rh-vac');openVac(p.id);}],['Jornada',()=>{navigate('rh-jor');jOpen(null,p.id);}],['Excluir',()=>delPerson(p.id),'delete']])];}),
-  db.people.length?['Nenhum colaborador nesse filtro.','Mude os filtros ou clique em Limpar.']:['Nenhum colaborador cadastrado.','Cadastre acima ou importe a planilha em Backup e Dados.'],[10]);
+  db.people.length?['Nenhum colaborador nesse filtro.','Mude os filtros ou clique em Limpar.']:['Nenhum colaborador cadastrado.','Cadastre acima ou importe a planilha em Backup e Dados.'],[5]);
+ $('rh-p-table').querySelectorAll('tbody tr').forEach(tr=>[...tr.children].forEach((td,i)=>td.dataset.label=HEADS[i]));
  const A=arr.filter(p=>p.ativo!==false);$('rh-p-sum').textContent=arr.length+' colaborador(es) na lista'+(showSal&&A.length?' · soma dos salários dos ativos: '+money(A.reduce((s,p)=>s+(Number(salOf(p).v)||0),0)):'');}
 ['rh-p-q','rh-p-frole','rh-p-fact','rh-p-flot'].forEach(id=>$(id).addEventListener('input',renderPeople));
 $('rh-p-clear').addEventListener('click',()=>{$('rh-p-q').value='';$('rh-p-frole').value='';$('rh-p-flot').value='';$('rh-p-fact').value='1';renderPeople();});
