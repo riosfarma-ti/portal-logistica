@@ -16,3 +16,10 @@
 #nav-pul .pul-badge{margin-left:auto;background:#f58220;color:#fff;border-radius:999px;padding:0 7px;font-size:11px;line-height:18px;font-weight:700}
 #nav-pul button.active .pul-badge{background:#fff;color:#c85a08}
 #pul-root .pul-credito{margin:28px 0 0;padding-top:10px;border-top:1px solid var(--border);text-align:right;font-size:11px;color:var(--muted);opacity:.8}
+/* menu lateral: o do Estoque e Pulmão tem 15 abas; mais compacto e com rolagem quando não couber na tela */
+@media(min-width:761px){
+aside{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#e7d6c6 transparent}
+#nav-pul{gap:2px}
+#nav-pul button{padding:9px 12px;font-size:15px}
+#nav-pul button span{line-height:1.25}
+}
