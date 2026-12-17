@@ -64,7 +64,6 @@
   function showSection(key) {
     document.querySelectorAll('.page').forEach((s) => { s.hidden = s.id !== 'pul-page'; });
     const gm = $('go-master'); if (gm) gm.classList.remove('active');
-    const cr = document.querySelector('#pul-root .pul-credito'); if (cr) cr.hidden = key !== 'dashboard'; // crédito só na aba inicial
     for (const b of document.querySelectorAll('#nav-pul [data-route]')) {
       const on = b.dataset.route === key;
       b.classList.toggle('active', on);
