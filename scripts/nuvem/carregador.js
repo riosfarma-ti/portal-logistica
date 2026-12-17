@@ -10,10 +10,11 @@ const SK = 'riosfarma.nuvem.sessao', MARCA = 'riosfarma.nuvem.migrado';
 const CHAVES = {
   'riosfarma.nfd.v2': 'nfd', 'riosfarma.cli.v2': 'cli', 'riosfarma.cli.mail': 'cli', 'riosfarma.cli.goods.v1': 'cli',
   'riosfarma.agenda.v2': 'ag', 'riosfarma.pessoas.v1': 'rh',
-  'riosfarma.emb.v1': 'emb1', 'riosfarma.emb.c2.v1': 'emb2', 'riosfarma.emb.c3.v1': 'emb3', 'riosfarma.emb.names.v3': 'emb'
+  'riosfarma.emb.v1': 'emb1', 'riosfarma.emb.c2.v1': 'emb2', 'riosfarma.emb.c3.v1': 'emb3', 'riosfarma.emb.names.v3': 'emb',
+  'riosfarma.pulmao.v1': 'pul', 'riosfarma.pulmao.estoque.v1': 'pul'
 };
 const NOMES = { nfd: 'Devolução a fornecedores', cli: 'Devolução de clientes', ag: 'Agendamento de Recebimento', rh: 'Gestão de Pessoas',
-  emb1: 'Embalagens 1', emb2: 'Embalagens 2', emb3: 'Embalagens 3', emb: 'Embalagens (nomes)' };
+  emb1: 'Embalagens 1', emb2: 'Embalagens 2', emb3: 'Embalagens 3', emb: 'Embalagens (nomes)', pul: 'Estoque e Pulmão' };
 const ls = window.localStorage, setOrig = Storage.prototype.setItem, getOrig = Storage.prototype.getItem;
 const $ = id => document.getElementById(id);
 // Os módulos regravam o bloco ao abrir só para atualizar o carimbo de data

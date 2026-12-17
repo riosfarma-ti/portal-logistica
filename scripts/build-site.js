@@ -27,6 +27,22 @@ for (const [nome, re] of strip) {
   console.log(`removida: ${nome}`);
 }
 
+// Bibliotecas do Estoque e Pulmão (SheetJS e PDF.js): no protótipo ficam embutidas; no site viram arquivos
+// em assets/vendor/, baixados só quando o usuário importa uma planilha ou um PDF.
+const VENDOR_DIR = path.resolve(__dirname, '..', 'public', 'assets', 'vendor');
+const VENDORS = { 'vendor-xlsx-full-min-js': 'xlsx.full.min.js', 'vendor-pdf-min-js': 'pdf.min.js', 'vendor-pdf-worker-min-js': 'pdf.worker.min.js' };
+html = html.replace(/<!--pulmao:vendor-->[\s\S]*?<!--\/pulmao:vendor-->/, (bloco) => {
+  fs.mkdirSync(VENDOR_DIR, { recursive: true });
+  for (const [id, arq] of Object.entries(VENDORS)) {
+    const m = bloco.match(new RegExp('<script type="text/plain" id="' + id + '">([\\s\\S]*?)</script>'));
+    if (!m) { console.error('ERRO: biblioteca ' + arq + ' não encontrada'); process.exit(1); }
+    fs.writeFileSync(path.join(VENDOR_DIR, arq), m[1]);
+  }
+  console.log('bibliotecas do Estoque e Pulmão: public/assets/vendor/');
+  return '';
+});
+if (html.includes('id="vendor-xlsx-full-min-js"')) { console.error('ERRO: biblioteca ainda embutida no site'); process.exit(1); }
+
 // Texto da tela de login pensado para arquivo local → versão web
 const NOTE_OLD = 'Os usuários ficam salvos neste navegador, neste computador. Use o sistema baixado e aberto no Chrome ou Edge: na prévia de arquivos de outros aplicativos os dados podem não ficar guardados.';
 const NOTE_NEW = 'Os usuários e os registros ficam salvos neste navegador, neste computador. Para levar os dados para outro computador, use “Backup e dados” em cada módulo.';
@@ -74,7 +90,7 @@ if (NUVEM) {
 // No site, cada navegador recebe os usuários que ainda não existem nele (por login);
 // quem já existe no navegador não é alterado (a senha trocada localmente continua valendo).
 const USERS_FILE = path.resolve(process.env.USUARIOS_FILE || path.join(__dirname, 'usuarios.local.json'));
-const MODS = ['nfd', 'cli', 'ag', 'rh', 'emb1', 'emb2', 'emb3'];
+const MODS = ['nfd', 'cli', 'ag', 'rh', 'emb1', 'emb2', 'emb3', 'pul'];
 const crypto = require('crypto');
 const sha256 = s => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 const hashPw = (pw, s) => { let h = s + '|' + pw; for (let i = 0; i < 500; i++) h = sha256(h + '|' + s); return h; }; // igual ao portal

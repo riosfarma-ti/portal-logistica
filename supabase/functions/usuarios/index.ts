@@ -4,7 +4,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2.120.0";
 
 const DOMINIO = "portal.riosfarma.com.br";
-const MODULOS = ["nfd", "cli", "ag", "rh", "emb1", "emb2", "emb3"];
+const MODULOS = ["nfd", "cli", "ag", "rh", "emb1", "emb2", "emb3", "pul"];
 const LOGIN_RE = /^[a-z0-9._-]{3,40}$/;
 const BANIDO = "876000h"; // ~100 anos: usuário desativado não consegue renovar a sessão
 
