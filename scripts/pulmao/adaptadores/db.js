@@ -1,7 +1,7 @@
 /* Portal — Estoque e Pulmão: persistência.
  * Substitui o IndexedDB do sistema original mantendo a mesma interface (RF.db):
  *   kv e stock → localStorage, em duas chaves que o portal sincroniza com a nuvem:
- *     riosfarma.pulmao.estoque.v1 → estoque atual (compacto) e última importação
+ *     riosfarma.pulmao.estoque.v1 → estoque atual (compacto), última importação e flowrack
  *     riosfarma.pulmao.v1         → cadastro fixo, posições, bloqueios, controlados, configurações e marcas
  *   imports (histórico com cópias do estoque) → IndexedDB próprio, só neste computador. */
 (function (g) {
@@ -9,7 +9,7 @@
   const RF = (g.PRF = g.PRF || {});
   const KCFG = 'riosfarma.pulmao.v1', KEST = 'riosfarma.pulmao.estoque.v1', APP = 'RIOSFARMA-PULMAO';
   const LOCAL_ONLY = new Set(['users', 'schema', 'migration', 'legacy']); // não vão para a nuvem
-  const EST_KV = new Set(['lastImport']);
+  const EST_KV = new Set(['lastImport', 'flowrack']);
   const HIST_DB = 'riosfarma-portal-pulmao-historico';
 
   let kv = {}, stock = [], memo = {}, rawCfg = null, rawEst = null;
@@ -38,6 +38,7 @@
     if (e && (!de || de.app !== APP)) throw new Error('O estoque salvo neste navegador está num formato desconhecido.');
     kv = { ...memo, ...((dc && dc.kv) || {}) };
     kv.lastImport = (de && de.lastImport) || null;
+    kv.flowrack = de && de.flowrack ? { data: de.flowrack.data, stock: unpack(de.flowrack.stock) } : null;
     stock = unpack(de && de.stock);
     rawCfg = c; rawEst = e;
     return true;
@@ -55,7 +56,8 @@
     rawCfg = s;
   }
   function writeEst() {
-    const s = JSON.stringify({ app: APP, version: 1, savedAt: new Date().toISOString(), lastImport: kv.lastImport || null, stock: pack(stock) });
+    const s = JSON.stringify({ app: APP, version: 1, savedAt: new Date().toISOString(), lastImport: kv.lastImport || null, stock: pack(stock),
+      ...(kv.flowrack ? { flowrack: { data: kv.flowrack.data, stock: pack(kv.flowrack.stock) } } : {}) });
     g.localStorage.setItem(KEST, s);
     rawEst = s;
   }
@@ -98,7 +100,7 @@
       kv = st.kv; stock = st.stock;
       for (const k of st.kvTouched) if (LOCAL_ONLY.has(k)) memo[k] = kv[k];
       try {
-        if (st.stockTouched || st.kvTouched.has('lastImport')) writeEst();
+        if (st.stockTouched || [...st.kvTouched].some((k) => EST_KV.has(k))) writeEst();
         if ([...st.kvTouched].some((k) => !LOCAL_ONLY.has(k) && !EST_KV.has(k))) writeCfg();
       } catch (e) {
         kv = prevKv; stock = prevStock;

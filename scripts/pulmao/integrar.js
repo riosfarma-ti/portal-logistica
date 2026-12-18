@@ -49,7 +49,7 @@ const ORDER = [
   'js/ui/dom.js', 'js/ui/table.js', 'js/ui/map.js', '@layout.js',
   'js/pages/common.js', 'js/import/review.js', 'js/pages/dashboard.js', 'js/pages/alerts.js', 'js/pages/products.js', 'js/pages/map.js',
   'js/pages/empties.js', 'js/pages/irregular.js', 'js/pages/lots.js', 'js/pages/validity.js', 'js/pages/fixed.js', 'js/pages/controlled.js',
-  'js/pages/imports.js', 'js/pages/settings.js', '@backup.js', '@portal.js',
+  'js/pages/imports.js', 'js/pages/settings.js', '@backup.js', '@wms.js', '@portal.js',
 ];
 // fora: auth.js, cloud.js e theme.js (shims.js), db.js (adaptador), layout.js (adaptador), mobile.js e moves.js (coletor),
 // pages/cloud.js (nuvem própria) e app.js (inicialização com conta fixa).
@@ -174,12 +174,13 @@ function once(label, a, b) {
 
 const MENU = [
   ['dashboard', '▦', 'Dashboard'], ['alertas', '⚑', 'Alertas e sugestões'], ['produtos', '☷', 'Produtos'], ['mapa', '⌗', 'Mapa do pulmão'],
+  ['flowrack', '▤', 'Flowrack'],
   ['vazios', '□', 'Endereços vazios'], ['fora', '↪', 'Fora do endereço'], ['sequencia', '⚠', 'Sequência irregular'], ['lotes', '⧉', 'Lotes em vários endereços'],
   ['fixos', '★', 'Endereços fixos'], ['controlados', '⊘', 'Controlados'], ['relatorios', '⎙', 'Relatórios'], ['validades', '⏳', 'Validades'],
   ['importar', '⬆', 'Importar relatórios'], ['historico', '↺', 'Histórico de importações'], ['configuracoes', '⇄', 'Backup e Dados'],
 ];
 const nav = `<nav id="nav-pul" aria-label="Navegação principal">${MENU.map(([k, i, l]) => `<button type="button" data-mod="pul" data-route="${k}">${i} <span>${l}</span><b class="pul-badge" data-badge="${k}" hidden></b></button>`).join('')}</nav>`;
-const section = `<section id="pul-page" class="page" hidden><div class="pul" id="pul-root"><div class="pul-top"><div class="top-info" id="pul-top-info"></div><div class="qs" role="search"><input id="pul-qs" type="search" autocomplete="off" placeholder="🔎 Buscar código, produto, lote ou endereço (Ctrl+K)" aria-label="Busca rápida: código, produto, lote ou endereço" aria-controls="pul-qs-list"><div class="qs-list" id="pul-qs-list" role="listbox" hidden></div></div></div><div id="pul-content" tabindex="-1"></div></div></section>`;
+const section = `<section id="pul-page" class="page" hidden><div class="pul" id="pul-root"><div class="pul-top"><div class="top-info" id="pul-top-info"></div><button type="button" class="btn primary sm" id="pul-wms" title="Busca no WMS o estoque atual do pulmão e do flowrack (somente consulta)">🔄 Atualizar do WMS</button><div class="qs" role="search"><input id="pul-qs" type="search" autocomplete="off" placeholder="🔎 Buscar código, produto, lote ou endereço (Ctrl+K)" aria-label="Busca rápida: código, produto, lote ou endereço" aria-controls="pul-qs-list"><div class="qs-list" id="pul-qs-list" role="listbox" hidden></div></div></div><div id="pul-content" tabindex="-1"></div></div></section>`;
 const card = `<button class="choice" type="button" data-choose="pul"><span class="ico">⌗</span><strong>Estoque e Pulmão</strong><span class="d">Estoque do pulmão por endereço: mapa, vazios, fora do endereço, validades, controlados e sugestões de movimentação.</span><em id="home-pul-count"></em></button>`;
 
 put('css', `<style id="pul-css">\n${css}</style>`, '</head>', 'before');

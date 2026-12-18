@@ -11,6 +11,7 @@
     { key: 'alertas', label: 'Alertas e sugestões', icon: '⚑' },
     { key: 'produtos', label: 'Produtos', icon: '☷' },
     { key: 'mapa', label: 'Mapa do pulmão', icon: '⌗' },
+    { key: 'flowrack', label: 'Flowrack', icon: '▤' },
     { key: 'vazios', label: 'Endereços vazios', icon: '□' },
     { key: 'fora', label: 'Fora do endereço', icon: '↪' },
     { key: 'sequencia', label: 'Sequência irregular', icon: '⚠' },
@@ -117,6 +118,9 @@
     if (el) el.innerHTML = li
       ? `<span title="Último relatório aplicado">📄 Último relatório: <strong>${esc(RF.util.fmtDateTime(li.data))}</strong>${li.arquivo ? ' · ' + esc(li.arquivo) : ''}</span>`
       : '<span class="warn-text">⚠ Nenhum relatório de estoque aplicado</span>';
+    const w = RF.wms && RF.wms.estado(), btn = $('pul-wms');
+    if (el && w && w.consultadoEm) el.insertAdjacentHTML('beforeend', `<span class="pul-conf"> · conferido no WMS em ${esc(RF.util.fmtDateTime(w.consultadoEm))}</span>`);
+    if (btn && w) { btn.disabled = w.emCurso; btn.textContent = w.emCurso ? '⏳ Consultando o WMS…' : '🔄 Atualizar do WMS'; }
     if (!RF.store.state.loaded) return;
     const an = RF.store.analysis();
     const nPend = an.hasImport ? RF.store.pendingSuggestions(an).length : 0;
