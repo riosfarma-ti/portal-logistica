@@ -1,0 +1,33 @@
+body:not([data-mod=dev]) #nav-dev,body:not([data-mod=dev]) #dev-page{display:none}
+#dev-page .dv-dois{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+#dev-page .dv-dois .panel{min-width:0}
+#dev-page .dv-solta{width:100%;padding:26px 16px;border:2px dashed #e3cdb8;background:#fdf9f5;white-space:normal}
+#dev-page .dv-solta.sobre{border-color:var(--orange);background:#fff1e3}
+#dev-page .dv-msg{margin:12px 0;padding:10px 12px;border-radius:8px;background:#f5f1ed;font-size:13px;overflow-wrap:anywhere}
+#dev-page .dv-msg.erro{background:#fde8e8;color:#8f1f1f}
+#dev-page .dv-msg.atencao{background:#fff0df;color:#7a3d05;font-weight:600}
+#dev-page .dv-notas{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+#dev-page .dv-notas li{display:flex;gap:10px;align-items:center;justify-content:space-between;border:1px solid var(--line);border-radius:8px;padding:8px 12px;font-size:13px}
+#dev-page .dv-notas button{padding:5px 10px;font-size:12px}
+#dev-page label textarea{margin-top:6px;font-family:Consolas,monospace;font-size:12px}
+#dev-page #dv-solta-pdf{margin-bottom:14px}
+#dev-page .dv-falta{color:#b01414}
+#dev-page .dv-topo{display:flex;gap:16px;align-items:end;justify-content:space-between;flex-wrap:wrap}
+#dev-page .dv-topo label{flex:0 1 360px}
+#dev-page .dv-destaque{border:2px solid var(--orange);font-weight:700}
+#dev-page h3{font-size:16px;margin:24px 0 10px}#dev-page h3 small{font-weight:400;color:var(--muted);font-size:12px}
+#dev-page .dv-tab{width:100%;border-collapse:collapse;font-size:11.5px;line-height:1.35}
+#dev-page .dv-tab th,#dev-page .dv-tab td{border:1px solid #d9cabb;padding:5px 6px;text-align:left;vertical-align:middle;white-space:normal;min-width:0;color:var(--text);font-weight:400;background:#fff}
+#dev-page .dv-tab thead th{background:var(--blue);color:#fff;font-weight:600;text-transform:none;letter-spacing:0}
+#dev-page .dv-tab tbody th{font-weight:700;white-space:nowrap;text-transform:none;letter-spacing:0}
+#dev-page .dv-tab tbody+tbody tr:first-child>*{border-top:2px solid #b79c82}
+#dev-page .dv-tab td.dv-prod,#dev-page .dv-tab td.dv-trib{min-width:125px}
+#dev-page .dv-tab td small{display:block;color:#98500b;font-weight:700}
+#dev-page .dv-tab td.dv-dif{background:#fde0e0;color:#b01414;font-weight:700}
+#dev-page .dv-tab td.dv-nota{color:var(--muted);font-style:italic}
+#dev-page .dv-tab td.dv-c{text-align:center}
+#dev-page .dv-tab thead th:last-child,#dev-page .dv-tab td.dv-c{position:sticky;right:-1px;box-shadow:-1px 0 #d9cabb}
+#dev-page #dv-limpar{white-space:nowrap}
+#dev-page .dv-x{color:#d01414;font-size:26px;font-weight:800;line-height:1}
+#dev-page .dv-rodape{margin-top:20px;border-top:1px solid var(--line);padding-top:12px;font-size:12px;color:var(--muted)}#dev-page .dv-rodape p{margin:4px 0}
+@media(max-width:1000px){#dev-page .dv-dois{grid-template-columns:1fr;gap:0}}

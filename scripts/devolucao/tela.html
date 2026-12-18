@@ -1,0 +1,15 @@
+<section id="dev-page" class="page" hidden>
+<div class="page-head"><div><p class="eyebrow">CONFERÊNCIA DE DEVOLUÇÃO</p><h1>Conferência de devolução</h1><p>Compara a tributação do XML de origem com o cadastro do Sistema Rios. Não emite, cancela nem envia nota.</p></div><button type="button" id="dv-limpar">Nova conferência</button></div>
+<div class="dv-dois">
+<div class="panel"><div class="step"><b>1</b><h2>XML da nota de origem</h2></div>
+<button type="button" class="dv-solta" id="dv-solta-xml">Arraste os XMLs para cá ou clique para escolher</button><input id="dv-xml" type="file" accept=".xml,text/xml,application/xml" multiple hidden>
+<p id="dv-msg-xml" class="dv-msg" role="status" hidden></p><p id="dv-msg-rep" class="dv-msg" role="status" hidden></p><ul id="dv-notas" class="dv-notas"></ul></div>
+<div class="panel"><div class="step"><b>2</b><h2>E-mail do recebimento</h2></div>
+<button type="button" class="dv-solta" id="dv-solta-pdf">Arraste o PDF do e-mail para cá ou clique para escolher</button><input id="dv-pdf" type="file" accept=".pdf,application/pdf" hidden>
+<p id="dv-msg-pdf" class="dv-msg" role="status" hidden></p><label>Texto do e-mail (pode colar aqui)<textarea id="dv-txt" rows="7" spellcheck="false" placeholder="FALTAS:&#10;Produto: …&#10;Lote: …   Quantidade: …&#10;COD: …&#10;NF: …"></textarea></label></div>
+</div>
+<div class="panel" id="dv-itens" hidden><div class="step"><b>3</b><h2>Confira os itens lidos</h2></div><p id="dv-itens-info" class="muted"></p><div id="dv-itens-tab"></div>
+<p id="dv-msg-conf" class="dv-msg" role="status" hidden></p><div class="form-footer"><button type="button" class="primary" id="dv-conferir">Comparar com o Sistema Rios</button></div></div>
+<div class="panel" id="dv-res" hidden><div class="dv-topo"><label>Entidade<select id="dv-ent"></select></label><button type="button" class="primary" id="dv-baixar">Baixar PDF</button></div>
+<p id="dv-ent-aviso" class="dv-msg" role="status" hidden></p><div id="dv-tabelas"></div></div>
+</section>
