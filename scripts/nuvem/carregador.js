@@ -274,7 +274,7 @@ window.RFNuvem = {
     return api('/functions/v1/usuarios', { method: 'POST', body: JSON.stringify({ acao, ...dados }) });
   },
   api, baixar, pode: mod => pode(mod),
-  salvarPendentes: () => enviar(),
+  salvarPendentes: () => enviar(), pendente,
   async sair() {
     if (pendente()) {
       await enviar().catch(() => {});

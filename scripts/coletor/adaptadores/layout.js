@@ -113,7 +113,10 @@
     if (b && manual) { b.disabled = true; b.textContent = '⏳'; }
     try {
       const antes = RF.store.state.version;
-      if (manual && podeConsultarWms()) await g.PRF.wms.atualizar(); // avisa na tela se o serviço estiver desligado
+      const pede = manual && !podeConsultarWms() && !!g.RFNuvem && !!(g.PRF && g.PRF.wms);
+      let resposta = '', falha = '';
+      if (pede) { try { resposta = await g.PRF.wms.pedir(RF.ui.toast); } catch (e) { falha = e.message; } } // o computador do WMS consulta e devolve pela nuvem
+      else if (manual && podeConsultarWms()) await g.PRF.wms.atualizar(); // avisa na tela se o serviço estiver desligado
       await RF.cloud.syncFeitos().catch(() => {}); // antes de trocar os dados, envia o que foi marcado aqui
       const r = await RF.cloud.pull();
       if (r.atualizado) await RF.cloud.syncFeitos().catch(() => {});
@@ -123,7 +126,9 @@
         await renderRoute();
         if (!manual) $('col-content').scrollTop = topo;
       }
-      if (manual && !podeConsultarWms()) RF.ui.toast(r.atualizado ? 'Dados atualizados.' : r.vazio ? 'Ainda não há estoque na nuvem.' : 'Os dados já estão atualizados.');
+      if (falha) RF.ui.toast(falha, 'error');
+      else if (pede) RF.ui.toast(resposta || 'Estoque atualizado.');
+      else if (manual && !podeConsultarWms()) RF.ui.toast(r.atualizado ? 'Dados atualizados.' : r.vazio ? 'Ainda não há estoque na nuvem.' : 'Os dados já estão atualizados.');
     } catch (e) {
       console.error(e);
       if (manual) RF.ui.toast('Sem conexão com a nuvem. Mostrando os últimos dados deste aparelho.', 'error');
@@ -154,7 +159,7 @@
   }
 
   const heading = (title, desc, actions) => `<div class="page-head"><div><h1>${esc(title)}</h1>${desc ? `<p class="lead">${desc}</p>` : ''}</div><div class="page-actions">${actions || ''}</div></div>`;
-  const noImportNotice = () => (RF.store.state.lastImport ? '' : '<div class="alert info">ℹ Ainda não há estoque. No computador, abra o <strong>Estoque e Pulmão</strong> e clique em <strong>Atualizar do WMS</strong>; depois toque em 🔄 aqui.</div>');
+  const noImportNotice = () => (RF.store.state.lastImport ? '' : '<div class="alert info">ℹ Ainda não há estoque. Toque em 🔄 para buscar do WMS.</div>');
 
   /* ---------------- entrada e saída do módulo ---------------- */
   // Os dois módulos usam os mesmos ids dentro das telas: ao trocar, a tela do outro é esvaziada.

@@ -107,7 +107,7 @@
     const pintar = (q) => {
       const d = RF.db.doca();
       const pedeDoca = /^dc/i.test(String(q || '').trim());
-      if (!d) { box.innerHTML = pedeDoca ? '<div class="alert info">A doca ainda não foi carregada. Clique em <strong>Atualizar do WMS</strong> no computador.</div>' : ''; return; }
+      if (!d) { box.innerHTML = pedeDoca ? '<div class="alert info">A doca ainda não foi carregada. Atualize o estoque (🔄 no Coletor ou <strong>Atualizar do WMS</strong> no Estoque e Pulmão).</div>' : ''; return; }
       const itens = buscar(q, sugestoes(an));
       if (!itens.length) { box.innerHTML = pedeDoca ? `<div class="alert info">Nenhum produto em “${esc(q)}” na doca (conferido no WMS em ${esc(U.fmtDateTime(d.data))}).</div>` : ''; return; }
       const grupos = new Map();

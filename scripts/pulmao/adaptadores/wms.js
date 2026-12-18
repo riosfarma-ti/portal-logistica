@@ -8,6 +8,13 @@
   const U = RF.util, P = RF.physical;
   const URL_WMS = 'http://127.0.0.1:4180/estoque';
   const MODELO = 'consulta WMS';
+  // O serviço do WMS só existe em um computador. Os outros aparelhos (coletor, celular) deixam um pedido na nuvem
+  // (tabela wms_pedido) e o navegador desse computador, com o portal aberto, consulta o WMS e responde.
+  const AQUI = 'riosfarma.wms.aqui', PEDIDO = '/rest/v1/wms_pedido', CHAVES = ['riosfarma.pulmao.v1', 'riosfarma.pulmao.estoque.v1'];
+  const temServico = () => g.localStorage.getItem(AQUI) === '1';
+  const movel = () => /Android|iPhone|iPad|Mobile/i.test(g.navigator.userAgent);
+  const nuvem = () => (g.RFNuvem && g.RFNuvem.api ? g.RFNuvem : null);
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
   let consultadoEm = null, emCurso = false;
 
   async function buscar() {
@@ -17,11 +24,12 @@
       let r;
       try { r = await fetch(URL_WMS, { signal: ctl.signal, cache: 'no-store' }); }
       catch (e) {
-        throw new Error(ctl.signal.aborted ? 'O WMS demorou demais para responder. Tente de novo.'
-          : 'Não foi possível falar com o serviço do WMS. Ele precisa estar ligado neste computador, e o navegador precisa permitir o acesso à rede local.');
+        throw Object.assign(new Error(ctl.signal.aborted ? 'O WMS demorou demais para responder. Tente de novo.'
+          : 'Não foi possível falar com o serviço do WMS. Ele precisa estar ligado neste computador, e o navegador precisa permitir o acesso à rede local.'), { semServico: !ctl.signal.aborted });
       }
       const d = await r.json().catch(() => null);
       if (!r.ok || !d || !Array.isArray(d.linhas)) throw new Error((d && d.erro) || 'Resposta inesperada do serviço do WMS.');
+      g.localStorage.setItem(AQUI, '1'); // este navegador alcança o serviço: pode atender os pedidos dos coletores
       return d;
     } finally { clearTimeout(timer); }
   }
@@ -97,6 +105,10 @@
     if (emCurso) return;
     emCurso = true;
     RF.layout.paintTopInfo();
+    if (movel() || (!temServico() && emOutroAparelho)) {
+      try { await pedirEReceber(); } catch (e) { console.error(e); RF.ui.toast(e.message, 'error'); } finally { emCurso = false; RF.layout.paintTopInfo(); }
+      return;
+    }
     const n = (x, um, varios) => `${U.fmtNum(x)} ${x === 1 ? um : varios}`;
     try {
       const r = await aplicar(await buscar());
@@ -105,14 +117,89 @@
       if (r.mudou && document.body.dataset.mod === 'pul') await RF.router.refresh();
     } catch (e) {
       console.error(e);
-      RF.ui.toast(e.message, 'error');
+      if (e.semServico && !temServico() && nuvem()) { // outro computador: pede pela nuvem, e nas próximas vezes vai direto
+        emOutroAparelho = true;
+        try { await pedirEReceber(); } catch (x) { RF.ui.toast(x.message, 'error'); }
+      } else RF.ui.toast(e.message, 'error');
     } finally {
       emCurso = false;
       RF.layout.paintTopInfo();
     }
   }
 
-  RF.wms = { atualizar, estado: () => ({ emCurso, consultadoEm }) };
+  /* ---------------- pedido feito por outro aparelho ---------------- */
+  let emOutroAparelho = false;
+  /** Deixa o pedido na nuvem e espera o computador do WMS responder. */
+  async function pedir(avisar = RF.ui.toast) {
+    const nv = nuvem();
+    if (!nv) throw new Error('Sem ligação com a nuvem do portal.');
+    const falha = () => new Error('Sem conexão com a nuvem. Verifique a internet do aparelho.');
+    try {
+      await nv.api(PEDIDO + '?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: 1, estado: 'pendente' }) });
+    } catch (e) { throw falha(); }
+    avisar('Pedido enviado. Consultando o WMS…');
+    const inicio = Date.now();
+    let estado = 'pendente';
+    while (Date.now() - inicio < (estado === 'pendente' ? 30000 : 90000)) {
+      await espera(2000);
+      let l;
+      try { l = await nv.api(PEDIDO + '?id=eq.1&select=estado,mensagem'); } catch (e) { continue; } // oscilação do Wi-Fi
+      estado = (l && l[0] && l[0].estado) || estado;
+      if (estado === 'ok') return l[0].mensagem;
+      if (estado === 'erro') throw new Error(l[0].mensagem || 'O WMS não respondeu.');
+    }
+    throw new Error(estado === 'pendente' ? 'O computador do WMS não respondeu. Ele precisa estar ligado e com o portal aberto. Mostrando o último estoque.'
+      : 'O WMS demorou demais para responder. Tente de novo.');
+  }
+
+  /** Pedido feito pelo botão do Estoque e Pulmão: depois da resposta, recebe o estoque da nuvem. */
+  async function pedirEReceber() {
+    const msg = await pedir();
+    await nuvem().baixar(CHAVES);
+    if (RF.db.syncFromStorage()) await RF.store.load();
+    if (document.body.dataset.mod === 'pul') await RF.router.refresh();
+    RF.ui.toast(msg || 'Estoque atualizado.');
+  }
+
+  /** No computador do WMS: atende o pedido que estiver esperando. */
+  async function atender() {
+    const nv = nuvem();
+    if (emCurso || !nv || movel() || !temServico() || !nv.pode('pul')) return;
+    emCurso = true;
+    const responder = (estado, mensagem) => nv.api(PEDIDO + '?id=eq.1&estado=eq.fazendo', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ estado, mensagem: mensagem.slice(0, 300) }) });
+    let peguei = false;
+    try {
+      const recente = encodeURIComponent(new Date(Date.now() - 5 * 60000).toISOString());
+      const filtro = PEDIDO + '?id=eq.1&estado=eq.pendente&pedido_em=gte.' + recente;
+      if (!((await nv.api(filtro + '&select=id')) || []).length) return;
+      // só um navegador fica com o pedido
+      peguei = !!((await nv.api(filtro, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ estado: 'fazendo' }) })) || []).length;
+      if (!peguei) return;
+      RF.layout.paintTopInfo();
+      const dados = await buscar();
+      await nv.baixar(CHAVES); // parte sempre da versão da nuvem, para não dar conflito
+      const r = await aplicar(dados);
+      for (let i = 0; i < 5 && nv.pendente(); i++) { await nv.salvarPendentes(); if (nv.pendente()) await espera(1000); }
+      if (nv.pendente()) throw new Error('O estoque foi consultado, mas não foi salvo na nuvem. Veja o aviso no computador do WMS.');
+      await responder('ok', r.mudou ? 'Estoque atualizado do WMS.' : 'Estoque já estava atualizado: nada mudou no WMS.');
+      const ocupado = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '') || document.querySelector('#pul-layer .modal-back');
+      if (r.mudou && document.body.dataset.mod === 'pul' && !ocupado) await RF.router.refresh();
+    } catch (e) {
+      if (peguei) { console.error(e); await responder('erro', e.semServico ? 'O serviço do WMS está desligado no computador.' : e.message).catch(() => {}); }
+    } finally {
+      emCurso = false;
+      if (peguei) RF.layout.paintTopInfo();
+    }
+  }
+  // O relógio fica num worker porque o navegador atrasa os da página quando a aba está em segundo plano.
+  if (nuvem() && !movel()) {
+    try {
+      const w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},5000)'], { type: 'text/javascript' })));
+      w.onmessage = atender;
+    } catch (e) { setInterval(atender, 5000); }
+  }
+
+  RF.wms = { atualizar, pedir, atender, temServico, estado: () => ({ emCurso, consultadoEm }) };
 
   const btn = document.getElementById('pul-wms');
   if (btn) btn.addEventListener('click', atualizar);
