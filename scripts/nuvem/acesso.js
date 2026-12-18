@@ -4,7 +4,7 @@
    recebe o usuário já autenticado e a aba "Acesso Master" fala com o servidor. */
 (()=>{'use strict';
 const N=window.RFNuvem;
-const MODN={nfd:'Devolução a fornecedores',cli:'Devolução de clientes',ag:'Agendamento de Recebimento',rh:'Gestão de Pessoas',emb1:'Embalagens · Isopor',emb2:'Embalagens · Caixa',emb3:'Embalagens · Fita/Etiqueta',pul:'Estoque e Pulmão'},ALL=Object.keys(MODN);
+const MODN={nfd:'Devolução a fornecedores',cli:'Devolução de clientes',ag:'Agendamento de Recebimento',rh:'Gestão de Pessoas',emb1:'Embalagens · Isopor',emb2:'Embalagens · Caixa',emb3:'Embalagens · Fita/Etiqueta',pul:'Estoque e Pulmão',col:'Coletor'},ALL=Object.keys(MODN);
 const modsOf=u=>u.perfil==='master'?ALL:[...new Set((u.modulos||[]).flatMap(m=>m==='emb'?['emb1','emb2','emb3']:[m]))].filter(m=>ALL.includes(m));
 const modName=m=>{try{if(/^emb[1-3]$/.test(m)&&window.RF&&window.RF.emb)return 'Embalagens · '+window.RF.emb.names()[Number(m[3])-1];}catch(e){}return MODN[m];};
 const $=id=>document.getElementById(id);

@@ -165,8 +165,9 @@ function put(tag, content, anchor, where) {
   if (n !== 1) fail(`âncora de «${tag}» encontrada ${n} vezes: ${anchor.slice(0, 60)}`);
   html = html.replace(anchor, () => (where === 'before' ? block(tag, content) + anchor : anchor + block(tag, content)));
 }
-function once(label, a, b) {
-  if (html.includes(b)) return;
+// «ja»: trecho que mostra que o ajuste já foi feito (o módulo Coletor acrescenta o dele depois deste)
+function once(label, a, b, ja) {
+  if (html.includes(ja || b)) return;
   const n = html.split(a).length - 1;
   if (n !== 1) fail(`${label}: âncora encontrada ${n} vezes`);
   html = html.replace(a, () => b);
@@ -196,9 +197,9 @@ html = html.replace(/<!--pulmao:section-->([\s\S]*?)<!--\/pulmao:section--><\/se
 
 once('menu oculto fora do módulo', 'body:not([data-mod=rh]) #nav-rh{display:none}', 'body:not([data-mod=rh]) #nav-rh,body:not([data-mod=pul]) #nav-pul{display:none}');
 once('MODS', "emb3:{title:'| Embalagens · Fita/Etiqueta',label:'EMBALAGENS · FITA/ETIQUETA',start:'#nav-emb [data-page=emb-stock]'}};",
-  "emb3:{title:'| Embalagens · Fita/Etiqueta',label:'EMBALAGENS · FITA/ETIQUETA',start:'#nav-emb [data-page=emb-stock]'},pul:{title:'| Estoque e Pulmão',label:'ESTOQUE E PULMÃO',start:'#nav-pul [data-route=dashboard]'}};");
-once('contadores da tela inicial', 'try{window.RF&&window.RF.rh&&window.RF.rh.paintHome();}catch(x){}}', 'try{window.RF&&window.RF.rh&&window.RF.rh.paintHome();}catch(x){}try{window.RF&&window.RF.pul&&window.RF.pul.paintHome();}catch(x){}}');
-once('módulos dos usuários', "emb3:'Embalagens · Fita/Etiqueta'},ALL=Object.keys(MODN);", "emb3:'Embalagens · Fita/Etiqueta',pul:'Estoque e Pulmão'},ALL=Object.keys(MODN);");
+  "emb3:{title:'| Embalagens · Fita/Etiqueta',label:'EMBALAGENS · FITA/ETIQUETA',start:'#nav-emb [data-page=emb-stock]'},pul:{title:'| Estoque e Pulmão',label:'ESTOQUE E PULMÃO',start:'#nav-pul [data-route=dashboard]'}};", 'pul:{title:');
+once('contadores da tela inicial', 'try{window.RF&&window.RF.rh&&window.RF.rh.paintHome();}catch(x){}}', 'try{window.RF&&window.RF.rh&&window.RF.rh.paintHome();}catch(x){}try{window.RF&&window.RF.pul&&window.RF.pul.paintHome();}catch(x){}}', 'window.RF.pul.paintHome');
+once('módulos dos usuários', "emb3:'Embalagens · Fita/Etiqueta'},ALL=Object.keys(MODN);", "emb3:'Embalagens · Fita/Etiqueta',pul:'Estoque e Pulmão'},ALL=Object.keys(MODN);", "pul:'Estoque e Pulmão'");
 once('caixa de permissão', '<span data-modname="3">Embalagens · Fita/Etiqueta</span></label>', '<span data-modname="3">Embalagens · Fita/Etiqueta</span></label><label class="chk"><input id="mu-pul" type="checkbox" checked> Estoque e Pulmão</label>');
 
 fs.writeFileSync(DEST, html);

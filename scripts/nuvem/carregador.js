@@ -14,7 +14,7 @@ const CHAVES = {
   'riosfarma.pulmao.v1': 'pul', 'riosfarma.pulmao.estoque.v1': 'pul'
 };
 const NOMES = { nfd: 'Devolução a fornecedores', cli: 'Devolução de clientes', ag: 'Agendamento de Recebimento', rh: 'Gestão de Pessoas',
-  emb1: 'Embalagens 1', emb2: 'Embalagens 2', emb3: 'Embalagens 3', emb: 'Embalagens (nomes)', pul: 'Estoque e Pulmão' };
+  emb1: 'Embalagens 1', emb2: 'Embalagens 2', emb3: 'Embalagens 3', emb: 'Embalagens (nomes)', pul: 'Estoque e Pulmão', col: 'Coletor' };
 const ls = window.localStorage, setOrig = Storage.prototype.setItem, getOrig = Storage.prototype.getItem;
 const $ = id => document.getElementById(id);
 // Os módulos regravam o bloco ao abrir só para atualizar o carimbo de data
@@ -70,6 +70,8 @@ function sessaoPerdida() {
 /* ---------------- permissões ---------------- */
 const pode = mod => !!perfil && perfil.ativo && (perfil.perfil === 'master' || perfil.modulos.includes(mod) ||
   (mod === 'emb' && perfil.modulos.some(m => /^emb[1-3]$/.test(m))));
+// O Coletor lê o estoque do Estoque e Pulmão, sem poder alterar.
+const podeLer = mod => pode(mod) || (mod === 'pul' && pode('col'));
 
 /* ---------------- avisos e status ---------------- */
 function estilo() {
@@ -151,7 +153,8 @@ async function verificarNovidades() {
   if (!ligado || document.hidden || avisouNovidade) return;
   try {
     const linhas = await api('/rest/v1/dados?select=chave,versao');
-    const mudou = linhas.filter(l => pode(CHAVES[l.chave]) && l.versao > (versoes[l.chave] || 0) && !sujos.has(l.chave) && !travadas.has(l.chave));
+    // no Coletor o estoque novo entra sozinho, sem aviso
+    const mudou = linhas.filter(l => pode(CHAVES[l.chave]) && !(CHAVES[l.chave] === 'pul' && document.body.dataset.mod === 'col') && l.versao > (versoes[l.chave] || 0) && !sujos.has(l.chave) && !travadas.has(l.chave));
     if (mudou.length) {
       avisouNovidade = true;
       const mods = [...new Set(mudou.map(l => NOMES[CHAVES[l.chave]]))].join(', ');
@@ -164,6 +167,19 @@ async function verificarNovidades() {
 }
 setInterval(verificarNovidades, 60000);
 document.addEventListener('visibilitychange', verificarNovidades);
+
+/* ---------------- baixar sem recarregar a página (Coletor) ---------------- */
+async function baixar(chaves) {
+  const linhas = await api('/rest/v1/dados?select=chave,versao');
+  const novas = linhas.filter(l => chaves.includes(l.chave) && podeLer(CHAVES[l.chave]) && l.versao > (versoes[l.chave] || 0) && !sujos.has(l.chave) && !travadas.has(l.chave)).map(l => l.chave);
+  if (!novas.length || enviando) return false;
+  const dados = await api('/rest/v1/dados?select=chave,conteudo,versao&chave=in.(' + novas.map(k => encodeURIComponent('"' + k + '"')).join(',') + ')');
+  for (const d of dados) {
+    if (sujos.has(d.chave) || enviando) continue; // alterado aqui enquanto baixava: vale o que está sendo enviado
+    setOrig.call(ls, d.chave, d.conteudo); versoes[d.chave] = d.versao; ultimo[d.chave] = semCarimbo(d.conteudo);
+  }
+  return dados.length > 0;
+}
 
 /* ---------------- dados antigos deste navegador (cópia de segurança) ---------------- */
 function guardarAntigos(antigos) {
@@ -200,14 +216,14 @@ async function carregar() {
   const primeiraVez = !getOrig.call(ls, MARCA), antigos = {};
   for (const k of Object.keys(CHAVES)) {
     const local = getOrig.call(ls, k);
-    if (!pode(CHAVES[k])) { if (local !== null) ls.removeItem(k); continue; }
+    if (!podeLer(CHAVES[k])) { if (local !== null) ls.removeItem(k); continue; }
     const n = nuvem[k];
     if (n) {
       if (primeiraVez && local !== null && local !== n.conteudo) antigos[k] = local;
       setOrig.call(ls, k, n.conteudo); versoes[k] = n.versao; ultimo[k] = semCarimbo(n.conteudo);
     } else {
       versoes[k] = 0;
-      if (local !== null) sujos.add(k); // nada na nuvem ainda: este navegador envia o que tem
+      if (local !== null && pode(CHAVES[k])) sujos.add(k); // nada na nuvem ainda: este navegador envia o que tem
     }
   }
   if (Object.keys(antigos).length && await guardarAntigos(antigos))
@@ -257,6 +273,7 @@ window.RFNuvem = {
   async usuarios(acao, dados = {}) {
     return api('/functions/v1/usuarios', { method: 'POST', body: JSON.stringify({ acao, ...dados }) });
   },
+  api, baixar, pode: mod => pode(mod),
   salvarPendentes: () => enviar(),
   async sair() {
     if (pendente()) {

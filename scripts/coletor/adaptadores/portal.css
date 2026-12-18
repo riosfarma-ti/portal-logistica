@@ -1,0 +1,15 @@
+
+/* ---- Portal: Coletor com as cores do portal, ocupando a tela toda ---- */
+.col{--brand-blue:#b4530a;--brand-blue-2:#a54a06;--brand-orange:#f58220;--brand-orange-2:#d96c0f;--topbar-bg:linear-gradient(90deg,#a54a06,#c85a08);--sidebar-bg:#fff;--sidebar-text:#2b2118;--sidebar-active-bg:#c85a08;--sidebar-hover:#fff4ea;--bg:#faf7f4;--surface:#fff;--surface-2:#fff4ea;--border:#eadfd4;--text:#2b2118;--muted:#6b5f54;--link:#a54a06;--focus:#f58220}
+#col-layer{background:none}
+body[data-mod=col]{overflow:hidden}
+body[data-mod=col] aside,body[data-mod=col] .workspace>header{display:none}
+body:not([data-mod=col]) #nav-col,body:not([data-mod=col]) #col-page{display:none}
+#col-root{z-index:30;max-width:720px;margin:0 auto;overflow:hidden}
+#col-root .sidebar{position:absolute}
+#col-root .brand strong,#col-root .top-info strong{color:#fff}
+#col-root .sidebar .badge{background:#f58220;color:#fff}
+#col-root .sidebar a.active .badge{background:#fff;color:#a54a06}
+#col-layer .modal-back{z-index:60}
+#col-layer #col-toasts{z-index:70}
+@media(min-width:761px){#col-root{border-left:1px solid var(--border);border-right:1px solid var(--border)}#col-layer .modal{max-width:720px!important;margin:0 auto}}

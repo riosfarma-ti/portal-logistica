@@ -90,7 +90,7 @@ if (NUVEM) {
 // No site, cada navegador recebe os usuários que ainda não existem nele (por login);
 // quem já existe no navegador não é alterado (a senha trocada localmente continua valendo).
 const USERS_FILE = path.resolve(process.env.USUARIOS_FILE || path.join(__dirname, 'usuarios.local.json'));
-const MODS = ['nfd', 'cli', 'ag', 'rh', 'emb1', 'emb2', 'emb3', 'pul'];
+const MODS = ['nfd', 'cli', 'ag', 'rh', 'emb1', 'emb2', 'emb3', 'pul', 'col'];
 const crypto = require('crypto');
 const sha256 = s => crypto.createHash('sha256').update(s, 'utf8').digest('hex');
 const hashPw = (pw, s) => { let h = s + '|' + pw; for (let i = 0; i < 500; i++) h = sha256(h + '|' + s); return h; }; // igual ao portal
