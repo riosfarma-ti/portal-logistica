@@ -4782,7 +4782,7 @@ applyUser();
   }
 
   /* Sugestões marcadas como feitas/ignoradas: valem somente para o relatório atual. */
-  const importRef = () => (state.lastImport ? state.lastImport.data : '');
+  const importRef = () => (state.lastImport ? state.lastImport.refMarcas || state.lastImport.data : '');
   function sugMarks() {
     const m = state.sugMarks;
     return m && m.ref === importRef() ? m.marks || {} : {};
@@ -8492,41 +8492,14 @@ applyUser();
   });
 })(window);
 
-/* Portal — Estoque e Pulmão: atualização direta do WMS (somente leitura).
- * Busca o estoque no serviço local (mcp/sqlserver/servico-estoque.js), que faz só um SELECT no WMSRX.
- * O pulmão passa pela mesma validação da planilha e substitui o estoque atual; o flowrack fica à parte,
- * porque os endereços dele (05.101) não pertencem ao mapa do pulmão. */
+/* Portal — Estoque e Pulmão: converte a consulta do WMS nos dados gravados pelo módulo.
+ * Usado pelo navegador (wms.js) e pelo serviço local (mcp/sqlserver/nuvem.js), que grava sem navegador aberto.
+ * Por isso este arquivo não usa tela, RF.store nem rede. */
 (function (g) {
   'use strict';
   const RF = (g.PRF = g.PRF || {});
   const U = RF.util, P = RF.physical;
-  const URL_WMS = 'http://127.0.0.1:4180/estoque';
   const MODELO = 'consulta WMS';
-  // O serviço do WMS só existe em um computador. Os outros aparelhos (coletor, celular) deixam um pedido na nuvem
-  // (tabela wms_pedido) e o navegador desse computador, com o portal aberto, consulta o WMS e responde.
-  const AQUI = 'riosfarma.wms.aqui', PEDIDO = '/rest/v1/wms_pedido', CHAVES = ['riosfarma.pulmao.v1', 'riosfarma.pulmao.estoque.v1'];
-  const temServico = () => g.localStorage.getItem(AQUI) === '1';
-  const movel = () => /Android|iPhone|iPad|Mobile/i.test(g.navigator.userAgent);
-  const nuvem = () => (g.RFNuvem && g.RFNuvem.api ? g.RFNuvem : null);
-  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
-  let consultadoEm = null, emCurso = false;
-
-  async function buscar() {
-    const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 60000);
-    try {
-      let r;
-      try { r = await fetch(URL_WMS, { signal: ctl.signal, cache: 'no-store' }); }
-      catch (e) {
-        throw Object.assign(new Error(ctl.signal.aborted ? 'O WMS demorou demais para responder. Tente de novo.'
-          : 'Não foi possível falar com o serviço do WMS. Ele precisa estar ligado neste computador, e o navegador precisa permitir o acesso à rede local.'), { semServico: !ctl.signal.aborted });
-      }
-      const d = await r.json().catch(() => null);
-      if (!r.ok || !d || !Array.isArray(d.linhas)) throw new Error((d && d.erro) || 'Resposta inesperada do serviço do WMS.');
-      g.localStorage.setItem(AQUI, '1'); // este navegador alcança o serviço: pode atender os pedidos dos coletores
-      return d;
-    } finally { clearTimeout(timer); }
-  }
 
   /** Separa pulmão e flowrack e valida o pulmão com as mesmas regras da planilha. */
   function converter(d) {
@@ -8553,46 +8526,91 @@ applyUser();
   const CAMPOS = ['endereco', 'codigo', 'descricao', 'fornecedor', 'lote', 'validade', 'sequencia', 'estoque', 'grupo', 'seqPrevista', 'aFrente'];
   const assinatura = (l) => l.map((r) => CAMPOS.map((c) => (r[c] == null ? '' : r[c])).join('|')).sort().join('\n');
 
-  async function aplicar(d) {
+  /** Compara com o que está gravado (RF.db) e monta a gravação. Devolve { mudou, ..., lastImport, gravar(t) }. */
+  async function preparar(d, usuario) {
     const { records, errors, flowrack, doca } = converter(d);
     if (!records.length) throw new Error('A consulta não trouxe nenhum registro do pulmão. O estoque atual foi mantido.');
-    if (RF.db.syncFromStorage()) await RF.store.load();
-    const st = RF.store.state;
-    const flAtual = (await RF.db.get('kv', 'flowrack')) || { stock: [] };
-    const cmp = RF.validate.compare(st.stock, records);
-    const mudouPulmao = assinatura(st.stock) !== assinatura(records);
-    const mudouFlow = assinatura(flAtual.stock) !== assinatura(flowrack);
-    const dcAtual = RF.db.doca();
-    const mudouDoca = !!doca && (!dcAtual || assinatura(dcAtual.stock) !== assinatura(doca));
-    consultadoEm = d.consultadoEm;
-    const resumo = { mudou: mudouPulmao || mudouFlow || mudouDoca, ...cmp, errors, records, flowrack, doca };
-    if (!resumo.mudou) return resumo;
+    const atual = await RF.db.getAllKv();
+    const stock = (await RF.db.get('stock', 'current')) || [];
+    const difere = (a, b) => assinatura((a && a.stock) || []) !== assinatura(b);
+    const mudou = assinatura(stock) !== assinatura(records) || difere(atual.flowrack, flowrack) || (!!doca && (!atual.doca || difere(atual.doca, doca)));
+    const resumo = { mudou, ...RF.validate.compare(stock, records), errors, records, flowrack, doca };
+    if (!mudou) return resumo;
 
-    const refAntiga = st.lastImport ? st.lastImport.data : '';
+    const antes = atual.lastImport;
     const lastImport = {
-      data: d.consultadoEm, arquivo: 'WMS (consulta direta)', usuario: RF.auth.current(), quantidade: records.length, modelo: MODELO,
+      data: d.consultadoEm, arquivo: 'WMS (consulta direta)', usuario, quantidade: records.length, modelo: MODELO,
       errosDesconsiderados: errors.length, unidades: records.reduce((s, r) => s + r.estoque, 0), ignorados: null, observacoes: [],
+      // as marcas das sugestões valem por relatório: numa atualização do WMS elas continuam (importRef em store.js)
+      refMarcas: antes ? antes.refMarcas || antes.data : d.consultadoEm,
     };
-    const entrada = { ...lastImport, linhasDesconsideradas: errors, modo: 'substituição completa', snapshot: records };
-    // o histórico guarda uma consulta por dia (a última), para não encher com cada clique
-    const hoje = U.today(new Date(d.consultadoEm));
-    const doDia = (await RF.store.listImports()).find((x) => x.modelo === MODELO && U.today(new Date(x.data)) === hoje);
-    const posicoes = new Set(st.positions);
+    const antigas = atual.positions || [];
+    const posicoes = new Set(antigas);
     for (const r of records) if (P.isWellFormed(r.endereco) && !P.isExcludedStreet(r.endereco)) posicoes.add(r.endereco.slice(0, 5));
     const positions = [...posicoes].sort();
-    await RF.db.tx(['kv', 'stock', 'imports'], (t) => {
+    const gravar = (t) => {
       t.put('stock', records, 'current');
       t.put('kv', lastImport, 'lastImport');
       t.put('kv', { data: d.consultadoEm, stock: flowrack }, 'flowrack');
       if (doca) t.put('kv', { data: d.consultadoEm, stock: doca }, 'doca');
-      if (positions.join() !== st.positions.join()) t.put('kv', positions, 'positions');
-      // as marcas das sugestões valem por relatório: numa atualização do WMS elas continuam
-      for (const k of ['sugMarks', 'feitos']) if (st[k] && st[k].ref === refAntiga) t.put('kv', { ...st[k], ref: lastImport.data }, k);
+      if (positions.join() !== antigas.join()) t.put('kv', positions, 'positions');
+    };
+    return { ...resumo, lastImport, gravar };
+  }
+
+  RF.wmsDados = { MODELO, converter, preparar };
+})(window);
+
+/* Portal — Estoque e Pulmão: atualização direta do WMS (somente leitura).
+ * Busca o estoque no serviço local (mcp/sqlserver/servico-estoque.js), que faz só um SELECT no WMSRX.
+ * O pulmão passa pela mesma validação da planilha e substitui o estoque atual; o flowrack fica à parte,
+ * porque os endereços dele (05.101) não pertencem ao mapa do pulmão. */
+(function (g) {
+  'use strict';
+  const RF = (g.PRF = g.PRF || {});
+  const U = RF.util;
+  const URL_WMS = 'http://127.0.0.1:4180/estoque';
+  // O serviço do WMS só existe em um computador. Os outros aparelhos (coletor, celular) deixam um pedido na nuvem
+  // (tabela wms_pedido), e o próprio serviço (mcp/sqlserver/nuvem.js) consulta o WMS, grava o estoque e responde.
+  const AQUI = 'riosfarma.wms.aqui', PEDIDO = '/rest/v1/wms_pedido', CHAVES = ['riosfarma.pulmao.v1', 'riosfarma.pulmao.estoque.v1'];
+  const temServico = () => g.localStorage.getItem(AQUI) === '1';
+  const movel = () => /Android|iPhone|iPad|Mobile/i.test(g.navigator.userAgent);
+  const nuvem = () => (g.RFNuvem && g.RFNuvem.api ? g.RFNuvem : null);
+  const espera = (ms) => new Promise((r) => setTimeout(r, ms));
+  let consultadoEm = null, emCurso = false;
+
+  async function buscar() {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 60000);
+    try {
+      let r;
+      try { r = await fetch(URL_WMS, { signal: ctl.signal, cache: 'no-store' }); }
+      catch (e) {
+        throw Object.assign(new Error(ctl.signal.aborted ? 'O WMS demorou demais para responder. Tente de novo.'
+          : 'Não foi possível falar com o serviço do WMS. Ele precisa estar ligado neste computador, e o navegador precisa permitir o acesso à rede local.'), { semServico: !ctl.signal.aborted });
+      }
+      const d = await r.json().catch(() => null);
+      if (!r.ok || !d || !Array.isArray(d.linhas)) throw new Error((d && d.erro) || 'Resposta inesperada do serviço do WMS.');
+      g.localStorage.setItem(AQUI, '1'); // este navegador alcança o serviço direto
+      return d;
+    } finally { clearTimeout(timer); }
+  }
+
+  async function aplicar(d) {
+    const r = await RF.wmsDados.preparar(d, RF.auth.current());
+    consultadoEm = d.consultadoEm;
+    if (!r.mudou) { if (RF.db.syncFromStorage()) await RF.store.load(); return r; }
+    const entrada = { ...r.lastImport, linhasDesconsideradas: r.errors, modo: 'substituição completa', snapshot: r.records };
+    // o histórico guarda uma consulta por dia (a última), para não encher com cada clique
+    const hoje = U.today(new Date(d.consultadoEm));
+    const doDia = (await RF.store.listImports()).find((x) => x.modelo === RF.wmsDados.MODELO && U.today(new Date(x.data)) === hoje);
+    await RF.db.tx(['kv', 'stock', 'imports'], (t) => {
+      r.gravar(t);
       if (doDia) t.put('imports', { ...entrada, id: doDia.id });
       else t.add('imports', entrada);
     });
     await RF.store.load();
-    return resumo;
+    return r;
   }
 
   async function atualizar() {
@@ -8605,7 +8623,9 @@ applyUser();
     }
     const n = (x, um, varios) => `${U.fmtNum(x)} ${x === 1 ? um : varios}`;
     try {
-      const r = await aplicar(await buscar());
+      const dados = await buscar();
+      if (nuvem()) await nuvem().baixar(CHAVES).catch(() => {}); // parte da versão da nuvem: um coletor pode ter atualizado antes
+      const r = await aplicar(dados);
       RF.ui.toast(!r.mudou ? 'Estoque já estava atualizado: nada mudou no WMS.'
         : `Estoque atualizado do WMS: ${n(r.records.length, 'registro', 'registros')} no pulmão, ${U.fmtNum(r.flowrack.length)} no flowrack${r.doca ? ` e ${U.fmtNum(r.doca.length)} na doca` : ''}. ${n(r.novos.length, 'novo', 'novos')}, ${n(r.alterados.length, 'com quantidade alterada', 'com quantidade alterada')}, ${n(r.ausentes.length, 'saiu', 'saíram')}.${r.errors.length ? ` ${n(r.errors.length, 'linha desconsiderada', 'linhas desconsideradas')} por erro (veja no Histórico).` : ''}`);
       if (r.mudou && document.body.dataset.mod === 'pul') await RF.router.refresh();
@@ -8623,77 +8643,66 @@ applyUser();
 
   /* ---------------- pedido feito por outro aparelho ---------------- */
   let emOutroAparelho = false;
-  /** Deixa o pedido na nuvem e espera o computador do WMS responder. */
+  /** Deixa o pedido na nuvem e espera o serviço do WMS responder. */
   async function pedir(avisar = RF.ui.toast) {
     const nv = nuvem();
     if (!nv) throw new Error('Sem ligação com a nuvem do portal.');
     const falha = () => new Error('Sem conexão com a nuvem. Verifique a internet do aparelho.');
+    const desligado = 'O serviço do WMS está desligado. O computador da logística precisa estar ligado e com o Windows aberto. Mostrando o último estoque.';
+    let ligado;
     try {
-      await nv.api(PEDIDO + '?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: 1, estado: 'pendente' }) });
+      ligado = await nv.api('/rest/v1/rpc/wms_servico_ligado', { method: 'POST', body: '{}' });
+      if (ligado) await nv.api(PEDIDO + '?on_conflict=id', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: JSON.stringify({ id: 1, estado: 'pendente' }) });
     } catch (e) { throw falha(); }
+    if (!ligado) throw new Error(desligado);
     avisar('Pedido enviado. Consultando o WMS…');
     const inicio = Date.now();
     let estado = 'pendente';
-    while (Date.now() - inicio < (estado === 'pendente' ? 30000 : 90000)) {
-      await espera(2000);
+    while (Date.now() - inicio < (estado === 'pendente' ? 15000 : 90000)) {
+      await espera(1000);
       let l;
       try { l = await nv.api(PEDIDO + '?id=eq.1&select=estado,mensagem'); } catch (e) { continue; } // oscilação do Wi-Fi
       estado = (l && l[0] && l[0].estado) || estado;
       if (estado === 'ok') return l[0].mensagem;
       if (estado === 'erro') throw new Error(l[0].mensagem || 'O WMS não respondeu.');
     }
-    throw new Error(estado === 'pendente' ? 'O computador do WMS não respondeu. Ele precisa estar ligado e com o portal aberto. Mostrando o último estoque.'
+    throw new Error(estado === 'pendente' ? desligado
       : 'O WMS demorou demais para responder. Tente de novo.');
   }
 
   /** Pedido feito pelo botão do Estoque e Pulmão: depois da resposta, recebe o estoque da nuvem. */
   async function pedirEReceber() {
-    const msg = await pedir();
-    await nuvem().baixar(CHAVES);
+    let msg = '', erro = null;
+    try { msg = await pedir(); } catch (e) { erro = e; }
+    await nuvem().baixar(CHAVES).catch(() => {}); // mesmo sem resposta, mostra o último estoque da nuvem
     if (RF.db.syncFromStorage()) await RF.store.load();
     if (document.body.dataset.mod === 'pul') await RF.router.refresh();
+    if (erro) throw erro;
     RF.ui.toast(msg || 'Estoque atualizado.');
   }
 
-  /** No computador do WMS: atende o pedido que estiver esperando. */
-  async function atender() {
+  /* ---------------- estoque novo vindo da nuvem ---------------- */
+  // Um coletor pode atualizar o estoque a qualquer momento: a tela aberta recebe sozinha, sem recarregar a página.
+  const naTela = () => document.body.dataset.mod === 'pul' && !document.hidden;
+  const ocupado = () => /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '') || !!document.querySelector('#pul-layer .modal-back');
+  async function receber() {
     const nv = nuvem();
-    if (emCurso || !nv || movel() || !temServico() || !nv.pode('pul')) return;
-    emCurso = true;
-    const responder = (estado, mensagem) => nv.api(PEDIDO + '?id=eq.1&estado=eq.fazendo', { method: 'PATCH', headers: { Prefer: 'return=minimal' }, body: JSON.stringify({ estado, mensagem: mensagem.slice(0, 300) }) });
-    let peguei = false;
+    if (!nv || emCurso || !naTela() || ocupado() || !nv.pode('pul')) return;
     try {
-      const recente = encodeURIComponent(new Date(Date.now() - 5 * 60000).toISOString());
-      const filtro = PEDIDO + '?id=eq.1&estado=eq.pendente&pedido_em=gte.' + recente;
-      if (!((await nv.api(filtro + '&select=id')) || []).length) return;
-      // só um navegador fica com o pedido
-      peguei = !!((await nv.api(filtro, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify({ estado: 'fazendo' }) })) || []).length;
-      if (!peguei) return;
-      RF.layout.paintTopInfo();
-      const dados = await buscar();
-      await nv.baixar(CHAVES); // parte sempre da versão da nuvem, para não dar conflito
-      const r = await aplicar(dados);
-      for (let i = 0; i < 5 && nv.pendente(); i++) { await nv.salvarPendentes(); if (nv.pendente()) await espera(1000); }
-      if (nv.pendente()) throw new Error('O estoque foi consultado, mas não foi salvo na nuvem. Veja o aviso no computador do WMS.');
-      await responder('ok', r.mudou ? 'Estoque atualizado do WMS.' : 'Estoque já estava atualizado: nada mudou no WMS.');
-      const ocupado = /^(INPUT|SELECT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '') || document.querySelector('#pul-layer .modal-back');
-      if (r.mudou && document.body.dataset.mod === 'pul' && !ocupado) await RF.router.refresh();
-    } catch (e) {
-      if (peguei) { console.error(e); await responder('erro', e.semServico ? 'O serviço do WMS está desligado no computador.' : e.message).catch(() => {}); }
-    } finally {
-      emCurso = false;
-      if (peguei) RF.layout.paintTopInfo();
-    }
+      if (!(await nv.baixar([CHAVES[1]])) || !RF.db.syncFromStorage()) return;
+      await RF.store.load();
+      if (!naTela() || ocupado()) return;
+      const y = g.scrollY;
+      await RF.router.refresh();
+      g.scrollTo(0, y);
+    } catch (e) { /* tenta na próxima */ }
   }
-  // O relógio fica num worker porque o navegador atrasa os da página quando a aba está em segundo plano.
-  if (nuvem() && !movel()) {
-    try {
-      const w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},5000)'], { type: 'text/javascript' })));
-      w.onmessage = atender;
-    } catch (e) { setInterval(atender, 5000); }
+  if (nuvem()) {
+    setInterval(receber, 60000);
+    new MutationObserver(receber).observe(document.body, { attributes: true, attributeFilter: ['data-mod'] });
   }
 
-  RF.wms = { atualizar, pedir, atender, temServico, estado: () => ({ emCurso, consultadoEm }) };
+  RF.wms = { atualizar, pedir, estado: () => ({ emCurso, consultadoEm }) };
 
   const btn = document.getElementById('pul-wms');
   if (btn) btn.addEventListener('click', atualizar);
@@ -10948,7 +10957,7 @@ applyUser();
       const antes = RF.store.state.version;
       const pede = manual && !podeConsultarWms() && !!g.RFNuvem && !!(g.PRF && g.PRF.wms);
       let resposta = '', falha = '';
-      if (pede) { try { resposta = await g.PRF.wms.pedir(RF.ui.toast); } catch (e) { falha = e.message; } } // o computador do WMS consulta e devolve pela nuvem
+      if (pede) { try { resposta = await g.PRF.wms.pedir(RF.ui.toast); } catch (e) { falha = e.message; } } // o serviço do WMS consulta e devolve pela nuvem
       else if (manual && podeConsultarWms()) await g.PRF.wms.atualizar(); // avisa na tela se o serviço estiver desligado
       await RF.cloud.syncFeitos().catch(() => {}); // antes de trocar os dados, envia o que foi marcado aqui
       const r = await RF.cloud.pull();
@@ -12373,8 +12382,8 @@ async function verificarNovidades() {
   if (!ligado || document.hidden || avisouNovidade) return;
   try {
     const linhas = await api('/rest/v1/dados?select=chave,versao');
-    // no Coletor o estoque novo entra sozinho, sem aviso
-    const mudou = linhas.filter(l => pode(CHAVES[l.chave]) && !(CHAVES[l.chave] === 'pul' && document.body.dataset.mod === 'col') && l.versao > (versoes[l.chave] || 0) && !sujos.has(l.chave) && !travadas.has(l.chave));
+    // o estoque do WMS entra sozinho no Coletor e no Estoque e Pulmão, sem aviso
+    const mudou = linhas.filter(l => pode(CHAVES[l.chave]) && l.chave !== 'riosfarma.pulmao.estoque.v1' && !(CHAVES[l.chave] === 'pul' && document.body.dataset.mod === 'col') && l.versao > (versoes[l.chave] || 0) && !sujos.has(l.chave) && !travadas.has(l.chave));
     if (mudou.length) {
       avisouNovidade = true;
       const mods = [...new Set(mudou.map(l => NOMES[CHAVES[l.chave]]))].join(', ');
@@ -12494,7 +12503,7 @@ window.RFNuvem = {
     return api('/functions/v1/usuarios', { method: 'POST', body: JSON.stringify({ acao, ...dados }) });
   },
   api, baixar, pode: mod => pode(mod),
-  salvarPendentes: () => enviar(), pendente,
+  salvarPendentes: () => enviar(),
   async sair() {
     if (pendente()) {
       await enviar().catch(() => {});

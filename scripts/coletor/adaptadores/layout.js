@@ -115,7 +115,7 @@
       const antes = RF.store.state.version;
       const pede = manual && !podeConsultarWms() && !!g.RFNuvem && !!(g.PRF && g.PRF.wms);
       let resposta = '', falha = '';
-      if (pede) { try { resposta = await g.PRF.wms.pedir(RF.ui.toast); } catch (e) { falha = e.message; } } // o computador do WMS consulta e devolve pela nuvem
+      if (pede) { try { resposta = await g.PRF.wms.pedir(RF.ui.toast); } catch (e) { falha = e.message; } } // o serviço do WMS consulta e devolve pela nuvem
       else if (manual && podeConsultarWms()) await g.PRF.wms.atualizar(); // avisa na tela se o serviço estiver desligado
       await RF.cloud.syncFeitos().catch(() => {}); // antes de trocar os dados, envia o que foi marcado aqui
       const r = await RF.cloud.pull();

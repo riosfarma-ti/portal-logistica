@@ -153,8 +153,8 @@ async function verificarNovidades() {
   if (!ligado || document.hidden || avisouNovidade) return;
   try {
     const linhas = await api('/rest/v1/dados?select=chave,versao');
-    // no Coletor o estoque novo entra sozinho, sem aviso
-    const mudou = linhas.filter(l => pode(CHAVES[l.chave]) && !(CHAVES[l.chave] === 'pul' && document.body.dataset.mod === 'col') && l.versao > (versoes[l.chave] || 0) && !sujos.has(l.chave) && !travadas.has(l.chave));
+    // o estoque do WMS entra sozinho no Coletor e no Estoque e Pulmão, sem aviso
+    const mudou = linhas.filter(l => pode(CHAVES[l.chave]) && l.chave !== 'riosfarma.pulmao.estoque.v1' && !(CHAVES[l.chave] === 'pul' && document.body.dataset.mod === 'col') && l.versao > (versoes[l.chave] || 0) && !sujos.has(l.chave) && !travadas.has(l.chave));
     if (mudou.length) {
       avisouNovidade = true;
       const mods = [...new Set(mudou.map(l => NOMES[CHAVES[l.chave]]))].join(', ');
@@ -274,7 +274,7 @@ window.RFNuvem = {
     return api('/functions/v1/usuarios', { method: 'POST', body: JSON.stringify({ acao, ...dados }) });
   },
   api, baixar, pode: mod => pode(mod),
-  salvarPendentes: () => enviar(), pendente,
+  salvarPendentes: () => enviar(),
   async sair() {
     if (pendente()) {
       await enviar().catch(() => {});

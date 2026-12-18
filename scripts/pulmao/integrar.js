@@ -50,7 +50,7 @@ const ORDER = [
   'js/ui/dom.js', 'js/ui/table.js', 'js/ui/map.js', '@layout.js',
   'js/pages/common.js', '@doca.js', 'js/import/review.js', 'js/pages/dashboard.js', 'js/pages/alerts.js', 'js/pages/products.js', 'js/pages/map.js',
   'js/pages/empties.js', 'js/pages/irregular.js', 'js/pages/lots.js', 'js/pages/validity.js', 'js/pages/fixed.js', 'js/pages/controlled.js',
-  'js/pages/imports.js', 'js/pages/settings.js', '@backup.js', '@wms.js', '@portal.js',
+  'js/pages/imports.js', 'js/pages/settings.js', '@backup.js', '@wms-dados.js', '@wms.js', '@portal.js',
 ];
 // fora: auth.js, cloud.js e theme.js (shims.js), db.js (adaptador), layout.js (adaptador), mobile.js e moves.js (coletor),
 // pages/cloud.js (nuvem própria) e app.js (inicialização com conta fixa).
@@ -64,6 +64,8 @@ const PATCH = {
   ],
   'js/core/migrate.js': [[/const STANDARD_ACCOUNT = \{[^}]*\};/, "const STANDARD_ACCOUNT = { salt: '', hash: '' };"]],
   'js/core/store.js': [
+    // a atualização do WMS mantém as marcas das sugestões; só uma planilha nova as zera
+    ["const importRef = () => (state.lastImport ? state.lastImport.data : '');", "const importRef = () => (state.lastImport ? state.lastImport.refMarcas || state.lastImport.data : '');"],
     ["      if (!Array.isArray(obj.kv.users) || !obj.kv.users.length) throw new Error('Backup sem contas de acesso.');\n", ''],
     ["      for (const u of obj.kv.users) if (!u.username || !u.salt || !u.hash) throw new Error('Backup com conta de acesso inválida.');\n", ''],
     ["      if (!m.users.length) throw new Error('Backup antigo sem contas de acesso válidas.');\n", ''],
@@ -79,6 +81,7 @@ const PATCH = {
   ],
 };
 
+const codigos = {};
 let js = '';
 for (const item of ORDER) {
   let code;
@@ -91,7 +94,14 @@ for (const item of ORDER) {
     }
   }
   if (!item.startsWith('@') && /\bg\.RF\b/.test(code)) fail(item + ': ainda usa g.RF');
+  codigos[item] = code.trim();
   js += '\n' + code.trim() + '\n';
+}
+// o serviço local do WMS usa este mesmo código para gravar o estoque pedido pelos coletores
+const SERVICO = path.join(__dirname, '..', '..', 'mcp', 'sqlserver');
+if (fs.existsSync(SERVICO)) {
+  const partes = ['js/core/util.js', 'js/domain/physical.js', 'js/domain/lookup.js', '@db.js', 'js/import/mapping.js', 'js/import/validate.js', '@doca.js', '@wms-dados.js'];
+  fs.writeFileSync(path.join(SERVICO, 'portal-dados.js'), '// GERADO por scripts/pulmao/integrar.js. Não edite aqui.\n' + partes.map((p) => codigos[p]).join('\n\n') + '\n');
 }
 if (/Master@|'master'/.test(js)) fail('sobrou referência à conta master do sistema original');
 if (js.includes('</script')) fail('o código contém </script>');
