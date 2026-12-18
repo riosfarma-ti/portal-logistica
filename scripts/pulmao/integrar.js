@@ -41,13 +41,14 @@ function edit(name, code, pairs) {
 }
 const ns = (code) => code.split('(g.RF = g.RF || {})').join('(g.PRF = g.PRF || {})');
 const adapter = (f) => fs.readFileSync(path.join(ADP, f), 'utf8');
+const comum = (f) => fs.readFileSync(path.join(__dirname, '..', 'comum', f), 'utf8');
 
 const ORDER = [
   'js/core/util.js', '@shims.js', 'js/domain/physical.js', 'js/domain/suggestions.js', 'js/domain/analysis.js', 'js/domain/lookup.js',
   '@db.js', 'js/core/migrate.js', 'js/core/store.js', 'js/core/vendor.js',
   'js/import/mapping.js', 'js/import/validate.js', 'js/import/readers.js',
   'js/ui/dom.js', 'js/ui/table.js', 'js/ui/map.js', '@layout.js',
-  'js/pages/common.js', 'js/import/review.js', 'js/pages/dashboard.js', 'js/pages/alerts.js', 'js/pages/products.js', 'js/pages/map.js',
+  'js/pages/common.js', '@doca.js', 'js/import/review.js', 'js/pages/dashboard.js', 'js/pages/alerts.js', 'js/pages/products.js', 'js/pages/map.js',
   'js/pages/empties.js', 'js/pages/irregular.js', 'js/pages/lots.js', 'js/pages/validity.js', 'js/pages/fixed.js', 'js/pages/controlled.js',
   'js/pages/imports.js', 'js/pages/settings.js', '@backup.js', '@wms.js', '@portal.js',
 ];
@@ -57,6 +58,10 @@ const SKIP = ['js/core/auth.js', 'js/core/cloud.js', 'js/core/theme.js', 'js/cor
 for (const k of Object.keys(mods)) if (!ORDER.includes(k) && !SKIP.includes(k)) fail('módulo novo não previsto: ' + k + ' (atualize ORDER ou SKIP)');
 
 const PATCH = {
+  'js/pages/products.js': [
+    ['        <div id="t"></div>', '        <div id="doca"></div>\n        <div id="t"></div>'],
+    ["      bindAddrLinks(el);", "      bindAddrLinks(el);\n      RF.doca.montar(el.querySelector('#doca'), el.querySelector('#t'), an, params);"],
+  ],
   'js/core/migrate.js': [[/const STANDARD_ACCOUNT = \{[^}]*\};/, "const STANDARD_ACCOUNT = { salt: '', hash: '' };"]],
   'js/core/store.js': [
     ["      if (!Array.isArray(obj.kv.users) || !obj.kv.users.length) throw new Error('Backup sem contas de acesso.');\n", ''],
@@ -77,7 +82,7 @@ const PATCH = {
 let js = '';
 for (const item of ORDER) {
   let code;
-  if (item.startsWith('@')) code = item === '@portal.js' ? PORTAL_JS() : adapter(item.slice(1));
+  if (item.startsWith('@')) code = item === '@portal.js' ? PORTAL_JS() : item === '@doca.js' ? ns(comum('doca.js')) : adapter(item.slice(1));
   else {
     code = ns(need(item));
     for (const [a, b] of PATCH[item] || []) {
@@ -145,7 +150,7 @@ function walk(css) {
   }
   return out;
 }
-const css = walk(css0.replace(/\/\*[\s\S]*?\*\//g, '')) + fs.readFileSync(path.join(ADP, 'portal.css'), 'utf8');
+const css = walk(css0.replace(/\/\*[\s\S]*?\*\//g, '')) + fs.readFileSync(path.join(ADP, 'portal.css'), 'utf8') + comum('doca.css').replace(/\.NS\b/g, '.pul');
 
 /* ---------------- 3) bibliotecas (SheetJS e PDF.js) ---------------- */
 const vendors = ['vendor-xlsx-full-min-js', 'vendor-pdf-min-js', 'vendor-pdf-worker-min-js'].map((id) => {

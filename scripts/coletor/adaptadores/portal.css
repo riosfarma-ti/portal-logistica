@@ -5,7 +5,7 @@
 body[data-mod=col]{overflow:hidden}
 body[data-mod=col] aside,body[data-mod=col] .workspace>header{display:none}
 body:not([data-mod=col]) #nav-col,body:not([data-mod=col]) #col-page{display:none}
-#col-root{z-index:30;max-width:720px;margin:0 auto;overflow:hidden}
+#col-root{z-index:30;max-width:720px;margin:0 auto;overflow:clip}
 #col-root .sidebar{position:absolute}
 #col-root .brand strong,#col-root .top-info strong{color:#fff}
 #col-root .sidebar .badge{background:#f58220;color:#fff}

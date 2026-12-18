@@ -38,14 +38,21 @@
       endereco: txt(l, 'Endereco'), codigo: txt(l, 'CodigoProduto'), descricao: txt(l, 'DescricaoProduto'), fornecedor: txt(l, 'Fornecedor'),
       lote: txt(l, 'Lote'), validade: U.parseDate(l[ix.ValidadeLote]) || null, sequencia: l[ix.Sequencia], estoque: Number(l[ix.Estoque]), grupo: txt(l, 'Grupo'),
     }));
-    return { records: v.records, errors: v.errors, flowrack };
+    // doca (DC…): itens conferidos à espera de guardar, com a sequência que terão no pulmão
+    const daDoca = (l) => ({
+      endereco: txt(l, 'Endereco'), codigo: txt(l, 'CodigoProduto'), descricao: txt(l, 'DescricaoProduto'), fornecedor: txt(l, 'Fornecedor'),
+      lote: txt(l, 'Lote'), validade: U.parseDate(l[ix.ValidadeLote]) || null, sequencia: l[ix.Sequencia], estoque: Number(l[ix.Estoque]), grupo: txt(l, 'Grupo'), idLote: l[ix.IdLote],
+    });
+    const doca = ix.IdLote == null ? null // serviço antigo ainda ligado: sem doca
+      : RF.doca.prever(doSetor('DOCA').map(daDoca), doSetor('PULMAO').map((l) => ({ codigo: txt(l, 'CodigoProduto'), idLote: l[ix.IdLote], validade: U.parseDate(l[ix.ValidadeLote]) || null, estoque: l[ix.Estoque] })));
+    return { records: v.records, errors: v.errors, flowrack, doca };
   }
 
-  const CAMPOS = ['endereco', 'codigo', 'descricao', 'fornecedor', 'lote', 'validade', 'sequencia', 'estoque', 'grupo'];
+  const CAMPOS = ['endereco', 'codigo', 'descricao', 'fornecedor', 'lote', 'validade', 'sequencia', 'estoque', 'grupo', 'seqPrevista', 'aFrente'];
   const assinatura = (l) => l.map((r) => CAMPOS.map((c) => (r[c] == null ? '' : r[c])).join('|')).sort().join('\n');
 
   async function aplicar(d) {
-    const { records, errors, flowrack } = converter(d);
+    const { records, errors, flowrack, doca } = converter(d);
     if (!records.length) throw new Error('A consulta não trouxe nenhum registro do pulmão. O estoque atual foi mantido.');
     if (RF.db.syncFromStorage()) await RF.store.load();
     const st = RF.store.state;
@@ -53,8 +60,10 @@
     const cmp = RF.validate.compare(st.stock, records);
     const mudouPulmao = assinatura(st.stock) !== assinatura(records);
     const mudouFlow = assinatura(flAtual.stock) !== assinatura(flowrack);
+    const dcAtual = RF.db.doca();
+    const mudouDoca = !!doca && (!dcAtual || assinatura(dcAtual.stock) !== assinatura(doca));
     consultadoEm = d.consultadoEm;
-    const resumo = { mudou: mudouPulmao || mudouFlow, ...cmp, errors, records, flowrack };
+    const resumo = { mudou: mudouPulmao || mudouFlow || mudouDoca, ...cmp, errors, records, flowrack, doca };
     if (!resumo.mudou) return resumo;
 
     const refAntiga = st.lastImport ? st.lastImport.data : '';
@@ -73,6 +82,7 @@
       t.put('stock', records, 'current');
       t.put('kv', lastImport, 'lastImport');
       t.put('kv', { data: d.consultadoEm, stock: flowrack }, 'flowrack');
+      if (doca) t.put('kv', { data: d.consultadoEm, stock: doca }, 'doca');
       if (positions.join() !== st.positions.join()) t.put('kv', positions, 'positions');
       // as marcas das sugestões valem por relatório: numa atualização do WMS elas continuam
       for (const k of ['sugMarks', 'feitos']) if (st[k] && st[k].ref === refAntiga) t.put('kv', { ...st[k], ref: lastImport.data }, k);
@@ -91,7 +101,7 @@
     try {
       const r = await aplicar(await buscar());
       RF.ui.toast(!r.mudou ? 'Estoque já estava atualizado: nada mudou no WMS.'
-        : `Estoque atualizado do WMS: ${n(r.records.length, 'registro', 'registros')} no pulmão e ${U.fmtNum(r.flowrack.length)} no flowrack. ${n(r.novos.length, 'novo', 'novos')}, ${n(r.alterados.length, 'com quantidade alterada', 'com quantidade alterada')}, ${n(r.ausentes.length, 'saiu', 'saíram')}.${r.errors.length ? ` ${n(r.errors.length, 'linha desconsiderada', 'linhas desconsideradas')} por erro (veja no Histórico).` : ''}`);
+        : `Estoque atualizado do WMS: ${n(r.records.length, 'registro', 'registros')} no pulmão, ${U.fmtNum(r.flowrack.length)} no flowrack${r.doca ? ` e ${U.fmtNum(r.doca.length)} na doca` : ''}. ${n(r.novos.length, 'novo', 'novos')}, ${n(r.alterados.length, 'com quantidade alterada', 'com quantidade alterada')}, ${n(r.ausentes.length, 'saiu', 'saíram')}.${r.errors.length ? ` ${n(r.errors.length, 'linha desconsiderada', 'linhas desconsideradas')} por erro (veja no Histórico).` : ''}`);
       if (r.mudou && document.body.dataset.mod === 'pul') await RF.router.refresh();
     } catch (e) {
       console.error(e);

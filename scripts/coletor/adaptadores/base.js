@@ -34,7 +34,8 @@
     if (c === rawCfg && e === rawEst) return false;
     const dc = ler(KCFG), de = ler(KEST);
     const k = (dc && dc.kv) || {};
-    kv = { fixed: k.fixed, positions: k.positions, blocked: k.blocked, controlledCodes: k.controlledCodes, lastImport: (de && de.lastImport) || null };
+    kv = { fixed: k.fixed, positions: k.positions, blocked: k.blocked, controlledCodes: k.controlledCodes, lastImport: (de && de.lastImport) || null,
+      doca: de && de.doca ? { data: de.doca.data, stock: unpack(de.doca.stock) } : null };
     stock = unpack(de && de.stock);
     rawCfg = c; rawEst = e;
     return true;
@@ -43,7 +44,7 @@
 
   const soLeitura = async () => { throw new Error('O coletor só consulta o estoque. Altere pelo Estoque e Pulmão.'); };
   RF.db = {
-    name: 'nuvem do portal', syncFromStorage, tx: soLeitura,
+    name: 'nuvem do portal', syncFromStorage, doca: () => kv.doca || null, tx: soLeitura,
     getAllKv: async () => { syncFromStorage(); return { ...kv, feitos: lerFeitos() }; },
     get: async (store, key) => { syncFromStorage(); return store === 'stock' && key === 'current' ? stock : undefined; },
     getAll: async () => [],

@@ -14,6 +14,7 @@ const DEST = path.resolve(process.argv[3] || 'E:/Projeto de IA/RIOSFARMA-Portal-
 if (!SRC) { console.error('Informe o arquivo do Coletor.'); process.exit(1); }
 const ADP = path.join(__dirname, 'adaptadores');
 const adapter = (f) => fs.readFileSync(path.join(ADP, f), 'utf8');
+const comum = (f) => fs.readFileSync(path.join(__dirname, '..', 'comum', f), 'utf8');
 const src = fs.readFileSync(SRC, 'utf8');
 let html = fs.readFileSync(DEST, 'utf8');
 const fail = (m) => { console.error('ERRO: ' + m); process.exit(1); };
@@ -28,10 +29,14 @@ marks.forEach((m, i) => {
 });
 const ORDER = [
   'js/core/util.js', 'js/domain/physical.js', 'js/domain/suggestions.js', 'js/domain/analysis.js', 'js/domain/lookup.js', '@base.js', 'js/core/store.js',
-  'js/ui/dom.js', 'js/ui/table.js', 'js/ui/map.js', '@layout.js', 'js/ui/mobile.js', 'js/pages/common.js',
+  'js/ui/dom.js', 'js/ui/table.js', 'js/ui/map.js', '@layout.js', 'js/ui/mobile.js', 'js/pages/common.js', '@doca.js',
   'js/pages/products.js', 'js/pages/map.js', 'js/pages/empties.js', 'js/pages/irregular.js', 'js/pages/lots.js', 'js/pages/fixed.js', 'js/pages/controlled.js', 'js/pages/moves.js',
 ];
 const PATCH = {
+  'js/pages/products.js': [
+    ['        <div id="t"></div>', '        <div id="doca"></div>\n        <div id="t"></div>'],
+    ["      bindAddrLinks(el);", "      bindAddrLinks(el);\n      RF.doca.montar(el.querySelector('#doca'), el.querySelector('#t'), an, params);"],
+  ],
   // as marcas valem pelo dia do estoque: a atualização do WMS troca o horário, não o que já foi feito
   'js/core/store.js': [
     ["const importRef = () => (state.lastImport ? state.lastImport.data : '');", "const importRef = () => (state.lastImport ? U.today(new Date(state.lastImport.data)) : '');"],
@@ -44,6 +49,8 @@ const PATCH = {
     ['      document.body.appendChild(back);', '      RF.layout.layer().appendChild(back);'],
   ],
   'js/ui/mobile.js': [
+    ['    if (b.dataset.goAddr) openAddress(', "    if (b.dataset.goDoca) RF.router.go('produtos', { q: b.dataset.goDoca });\n    else if (b.dataset.goAddr) openAddress("],
+    ['      for (const p of RF.lookup.products(raw, an, 8))', "      for (const e of [...new Set(RF.doca.buscar(raw).map((r) => r.endereco))].slice(0, 5)) out.push(`<button type=\"button\" data-go-doca=\"${esc(e)}\">📥 <span>Doca <b>${esc(e)}</b></span></button>`);\n      for (const p of RF.lookup.products(raw, an, 8))"],
     ['if (!RF.layout.isMobile() || (e.state', 'if (!RF.layout.active() || (e.state'],
     ['if (RF.layout.isMobile()) RF.layout.syncNow(false);', 'if (RF.layout.active()) RF.layout.syncNow(false);'],
     ["document.getElementById('app')", "document.getElementById('col-root')"],
@@ -55,7 +62,8 @@ const PATCH = {
 let js = '';
 for (const item of ORDER) {
   let code;
-  if (item[0] === '@') code = adapter(item.slice(1));
+  if (item === '@doca.js') code = comum('doca.js').replace('(g.RF = g.RF || {})', '(g.CRF = g.CRF || {})');
+  else if (item[0] === '@') code = adapter(item.slice(1));
   else {
     if (!mods[item]) fail('módulo ' + item + ' não encontrado');
     code = mods[item].split('(g.RF = g.RF || {})').join('(g.CRF = g.CRF || {})');
@@ -114,7 +122,7 @@ function walk(css) {
   }
   return out;
 }
-const css = walk(css0) + adapter('portal.css');
+const css = walk(css0) + adapter('portal.css') + comum('doca.css').replace(/\.NS\b/g, '.col');
 if (/(^|[\s,}])body\.is-/.test(css) || /#app\b/.test(css)) fail('sobrou seletor da página original no CSS');
 
 /* ---------------- 3) protótipo ---------------- */

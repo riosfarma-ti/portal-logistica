@@ -1,7 +1,7 @@
 /* Portal — Estoque e Pulmão: persistência.
  * Substitui o IndexedDB do sistema original mantendo a mesma interface (RF.db):
  *   kv e stock → localStorage, em duas chaves que o portal sincroniza com a nuvem:
- *     riosfarma.pulmao.estoque.v1 → estoque atual (compacto), última importação e flowrack
+ *     riosfarma.pulmao.estoque.v1 → estoque atual (compacto), última importação, flowrack e doca
  *     riosfarma.pulmao.v1         → cadastro fixo, posições, bloqueios, controlados, configurações e marcas
  *   imports (histórico com cópias do estoque) → IndexedDB próprio, só neste computador. */
 (function (g) {
@@ -9,7 +9,7 @@
   const RF = (g.PRF = g.PRF || {});
   const KCFG = 'riosfarma.pulmao.v1', KEST = 'riosfarma.pulmao.estoque.v1', APP = 'RIOSFARMA-PULMAO';
   const LOCAL_ONLY = new Set(['users', 'schema', 'migration', 'legacy']); // não vão para a nuvem
-  const EST_KV = new Set(['lastImport', 'flowrack']);
+  const EST_KV = new Set(['lastImport', 'flowrack', 'doca']);
   const HIST_DB = 'riosfarma-portal-pulmao-historico';
 
   let kv = {}, stock = [], memo = {}, rawCfg = null, rawEst = null;
@@ -39,6 +39,7 @@
     kv = { ...memo, ...((dc && dc.kv) || {}) };
     kv.lastImport = (de && de.lastImport) || null;
     kv.flowrack = de && de.flowrack ? { data: de.flowrack.data, stock: unpack(de.flowrack.stock) } : null;
+    kv.doca = de && de.doca ? { data: de.doca.data, stock: unpack(de.doca.stock) } : null;
     stock = unpack(de && de.stock);
     rawCfg = c; rawEst = e;
     return true;
@@ -57,7 +58,8 @@
   }
   function writeEst() {
     const s = JSON.stringify({ app: APP, version: 1, savedAt: new Date().toISOString(), lastImport: kv.lastImport || null, stock: pack(stock),
-      ...(kv.flowrack ? { flowrack: { data: kv.flowrack.data, stock: pack(kv.flowrack.stock) } } : {}) });
+      ...(kv.flowrack ? { flowrack: { data: kv.flowrack.data, stock: pack(kv.flowrack.stock) } } : {}),
+      ...(kv.doca ? { doca: { data: kv.doca.data, stock: pack(kv.doca.stock) } } : {}) });
     g.localStorage.setItem(KEST, s);
     rawEst = s;
   }
@@ -155,7 +157,7 @@
   const putKv = (key, value) => tx(['kv'], (t) => t.put('kv', value, key));
 
   RF.db = {
-    open: () => Promise.resolve(true), get, getAll, getAllKv, tx, putKv, syncFromStorage,
+    open: () => Promise.resolve(true), get, getAll, getAllKv, tx, putKv, syncFromStorage, doca: () => kv.doca || null,
     readLegacy: () => Promise.resolve(null), useDatabase() {}, name: 'nuvem do portal', DB_NAME_DEFAULT: 'nuvem do portal', KEYS: [KCFG, KEST],
   };
 })(window);
